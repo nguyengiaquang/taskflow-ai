@@ -6,6 +6,7 @@ import {
   Copy,
   CheckSquare,
   Square,
+  Trash2,
 } from 'lucide-react';
 import { Block, BlockType } from './types';
 
@@ -130,19 +131,27 @@ export const BlockItem: React.FC<BlockItemProps> = ({
         isActive ? 'bg-slate-50/90' : 'hover:bg-slate-50/40'
       }`}
     >
-      {/* 1. Nút Hover Controls (Insert + Drag icon) */}
+      {/* 1. Nút Hover Controls (Insert + Delete + Drag icon) */}
       <div className="flex items-center space-x-0.5 opacity-0 group-hover:opacity-100 transition-opacity select-none pt-1 shrink-0 text-slate-400">
         <button
           type="button"
           onClick={onInsertBelow}
-          className="p-0.5 hover:text-indigo-600 hover:bg-slate-200/60 rounded"
+          className="p-1 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition cursor-pointer"
           title="Thêm khối mới bên dưới"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
+        <button
+          type="button"
+          onClick={onDeleteBlock}
+          className="p-1 hover:text-rose-600 hover:bg-rose-50 rounded-md transition cursor-pointer"
+          title="Xóa khối này"
+        >
+          <Trash2 className="w-3 h-3" />
+        </button>
         <span
-          className="cursor-grab p-0.5 hover:text-slate-700"
-          title="Kéo thả hoặc giữ khối"
+          className="cursor-grab p-1 hover:text-slate-700 hover:bg-slate-100 rounded-md"
+          title="Gắp và di chuyển khối"
         >
           <GripVertical className="w-3.5 h-3.5" />
         </span>
