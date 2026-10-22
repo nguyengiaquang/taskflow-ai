@@ -1,0 +1,142 @@
+// Prisma Schema Definition for Task Management Backend
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -------------------------------------------------------------------
+// Enums
+// -------------------------------------------------------------------
+enum TaskStatus {
+  todo
+  in_progress
+  done
+}
+
+// -------------------------------------------------------------------
+// Models
+// -------------------------------------------------------------------
+
+// Table Groups (Nhóm công việc)
+model Group {
+  id         Int      @id @default(autoincrement())
+  name       String
+  color      String   // Mã màu hex hoặc tên màu, vd: #4F46E5
+  created_at DateTime @default(now())
+
+  // Quan hệ 1-N: 1 Nhóm có nhiều Tags
+  tags Tag[]
+
+  @@map("groups")
+}
+
+// Table Tags (Nhãn dán)
+model Tag {
+  id         Int      @id @default(autoincrement())
+  name       String
+  color      String   // Mã màu hex hoặc tên màu, vd: #10B981
+  group_id   Int
+  created_at DateTime @default(now())
+
+  // Quan hệ N-1 tới Groups
+  group Group @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  // Quan hệ 1-N: 1 Tag có nhiều Tasks
+  tasks Task[]
+
+  @@map("tags")
+}
+
+// Table Tasks (Nhiệm vụ)
+model Task {
+  id               Int        @id @default(autoincrement())
+  title            String
+  status           TaskStatus @default(todo)
+  tag_id           Int?       // Nullable: Task có thể chưa gắn tag
+  total_time_spent Int        @default(0) // Tính theo giây (seconds)
+  created_at       DateTime   @default(now())
+  updated_at       DateTime   @updatedAt
+
+  // Quan hệ N-1 tới Tags
+  tag Tag? @relation(fields: [tag_id], references: [id], onDelete: SetNull)
+
+  // Quan hệ 1-1 tới Note
+  note Note?
+
+  // Quan hệ 1-N tới TimeLogs
+  time_logs TimeLog[]
+
+  // Quan hệ 1-N tới DocumentChunks (RAG)
+  document_chunks DocumentChunk[]
+
+  @@map("tasks")
+}
+
+// Table Notes (Ghi chú / Khối nội dung)
+model Note {
+  id           Int      @id @default(autoincrement())
+  task_id      Int      @unique
+  content_json Json?    // Lưu cấu trúc dạng block (Block-based editor json)
+  content_text String?  // Lưu văn bản thuần hoặc Markdown
+  is_indexed   Boolean  @default(false) @map("is_indexed") // Cờ báo hiệu đồng bộ cho module RAG
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  // Quan hệ 1-1 tới Tasks
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@map("notes")
+}
+
+// Table TimeLogs (Nhật ký thời gian làm việc)
+model TimeLog {
+  id         Int       @id @default(autoincrement())
+  task_id    Int
+  start_time DateTime
+  end_time   DateTime?
+  duration   Int       @default(0) // Tính theo giây (seconds)
+  created_at DateTime  @default(now())
+
+  // Quan hệ N-1 tới Tasks
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@index([task_id])
+  @@index([end_time])
+  @@map("time_logs")
+}
+
+// Table DocumentChunks (Lưu trữ Vector Embedding phục vụ module RAG)
+model DocumentChunk {
+  id            Int      @id @default(autoincrement())
+  task_id       Int      @map("task_id")
+  tag_id        Int?     @map("tag_id")
+  group_id      Int?     @map("group_id")
+  task_title    String?  @map("task_title")
+  content_chunk String   @db.Text @map("content_chunk")
+  embedding     Float[]  // Vector embedding (768 chiều cho text-embedding-004)
+  created_at    DateTime @default(now()) @map("created_at")
+
+  // Quan hệ tới Task
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@index([task_id])
+  @@index([tag_id])
+  @@index([group_id])
+  @@map("document_chunks")
+}
+
+// Table UserSettings (Cấu hình người dùng & AI)
+model UserSettings {
+  id                 Int      @id @default(autoincrement())
+  gemini_api_key     String?
+  system_instruction String?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  @@map("user_settings")
+}
