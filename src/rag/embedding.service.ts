@@ -5,11 +5,13 @@ export class EmbeddingService {
   private static EMBEDDING_DIMENSION = 768; // text-embedding-004 output dimension
 
   /**
-   * Lấy Gemini API Key từ Database (UserSettings) hoặc biến môi trường
+   * Lấy Gemini API Key từ Database (UserSettings) theo userId hoặc biến môi trường
    */
-  private static async getApiKey(): Promise<string | null> {
+  private static async getApiKey(userId?: number): Promise<string | null> {
     try {
-      const userSettings = await prisma.userSettings.findFirst();
+      const userSettings = await prisma.userSettings.findFirst({
+        where: userId !== undefined ? { user_id: userId } : { user_id: null },
+      });
       if (userSettings?.gemini_api_key && userSettings.gemini_api_key.trim().length > 10) {
         return userSettings.gemini_api_key.trim();
       }
@@ -28,8 +30,8 @@ export class EmbeddingService {
    * Tạo Vector Embedding cho một đoạn văn bản
    * Gọi Gemini Embedding Model text-embedding-004
    */
-  static async embedText(text: string): Promise<number[]> {
-    const apiKey = await this.getApiKey();
+  static async embedText(text: string, userId?: number): Promise<number[]> {
+    const apiKey = await this.getApiKey(userId);
 
     if (apiKey && !apiKey.startsWith('AIzaSyDemoKeyMock')) {
       try {
@@ -52,10 +54,10 @@ export class EmbeddingService {
   /**
    * Tạo Vector Embedding cho một mảng các đoạn văn bản (Batch)
    */
-  static async embedBatch(texts: string[]): Promise<number[][]> {
+  static async embedBatch(texts: string[], userId?: number): Promise<number[][]> {
     const embeddings: number[][] = [];
     for (const text of texts) {
-      const vec = await this.embedText(text);
+      const vec = await this.embedText(text, userId);
       embeddings.push(vec);
     }
     return embeddings;

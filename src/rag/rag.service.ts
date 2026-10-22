@@ -4,12 +4,14 @@ import { ChunkingService } from './chunking.service';
 import { EmbeddingService } from './embedding.service';
 import { VectorStoreService } from './vectorStore.service';
 import { ScopeFilter, SearchRelevantChunksResult } from './rag.types';
+import { UserSettingsService } from '../services/userSettings.service';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export class RagService {
   /**
    * Lập chỉ mục Vector (Index) cho ghi chú của một Task cụ thể
    */
-  static async indexTaskNote(taskId: number) {
+  static async indexTaskNote(taskId: number, userId?: number) {
     // 1. Lấy thông tin Task cùng Note và quan hệ Tag, Group
     const task = await prisma.task.findUnique({
       where: { id: taskId },
@@ -74,7 +76,7 @@ export class RagService {
     }
 
     // 4. Gọi Gemini Embedding API để chuyển các chunks thành Vector
-    const embeddings = await EmbeddingService.embedBatch(textChunks);
+    const embeddings = await EmbeddingService.embedBatch(textChunks, userId);
 
     // 5. Chuẩn bị dữ liệu lưu vào database
     const chunkData = textChunks.map((contentChunk, index) => ({
@@ -164,7 +166,7 @@ export class RagService {
     }
 
     // 1. Chuyển câu hỏi của người dùng thành Vector Embedding
-    const queryEmbedding = await EmbeddingService.embedText(query.trim());
+    const queryEmbedding = await EmbeddingService.embedText(query.trim(), userId);
 
     // 2. Tìm kiếm các Chunks tương đồng trong Database của người dùng
     const results = await VectorStoreService.searchChunks({
@@ -181,6 +183,79 @@ export class RagService {
       top_k: topK,
       total_chunks_matched: results.length,
       results,
+    };
+  }
+
+  /**
+   * Trợ lý AI Hỏi - Đáp (RAG Chat with Persona & System Instruction)
+   */
+  static async chatWithAi(
+    query: string,
+    scopeFilter: ScopeFilter = { scope: 'all' },
+    userId?: number
+  ) {
+    if (!query || !query.trim()) {
+      throw ApiError.badRequest('Câu hỏi không được để trống');
+    }
+
+    // 1. Trích xuất ngữ cảnh liên quan từ cơ sở dữ liệu
+    const searchResult = await this.searchRelevantChunks(query, scopeFilter, 4, userId);
+    const relevantChunks = searchResult.results;
+
+    // 2. Lấy cấu hình AI và System Instruction của người dùng
+    const userSettings = await UserSettingsService.getSettings(userId);
+    const geminiKey = userSettings.gemini_api_key?.trim();
+    const systemInstruction =
+      userSettings.system_instruction?.trim() ||
+      'Bạn là trợ lý AI thông minh quản lý công việc và dự án TaskFlow AI. Hãy trả lời súc tích, thực tế và hữu ích.';
+
+    // 3. Chuẩn bị ngữ cảnh từ các tài liệu ghi chú
+    const contextText =
+      relevantChunks.length > 0
+        ? relevantChunks
+            .map(
+              (c, i) =>
+                `--- Ghi chú ${i + 1} (Công việc: ${c.task_title || 'N/A'}, Độ khớp ngữ nghĩa: ${(c.similarity_score * 100).toFixed(0)}%) ---\n${c.content_chunk}`
+            )
+            .join('\n\n')
+        : 'Không tìm thấy ghi chú công việc nào có liên quan trong cơ sở dữ liệu.';
+
+    // 4. Nếu có API key hợp lệ -> Gọi Gemini 1.5 Flash
+    if (geminiKey && geminiKey.length > 10 && !geminiKey.startsWith('AIzaSyDemoKeyMock')) {
+      try {
+        const genAI = new GoogleGenerativeAI(geminiKey);
+        const model = genAI.getGenerativeModel({
+          model: 'gemini-1.5-flash',
+          systemInstruction: `${systemInstruction}\n\nHƯỚNG DẪN BẮT BUỘC:\n- Hãy ưu tiên sử dụng thông tin từ 'Ngữ cảnh ghi chú công việc' được cung cấp bên dưới.\n- Nếu thông tin trong ghi chú đủ để giải đáp, hãy tóm tắt và dẫn chứng rõ ràng.\n- Định dạng câu trả lời bằng Markdown đẹp mắt, có bullet points nếu thích hợp.`,
+        });
+
+        const prompt = `Ngữ cảnh ghi chú công việc của tôi:\n${contextText}\n\nCâu hỏi của tôi:\n${query}`;
+        const response = await model.generateContent(prompt);
+        const answer = response.response.text();
+
+        return {
+          answer,
+          relevant_chunks: relevantChunks,
+          used_gemini: true,
+          model: 'gemini-1.5-flash',
+        };
+      } catch (err: any) {
+        console.warn('⚠️ Lỗi gọi Gemini chat model:', err?.message || err);
+      }
+    }
+
+    // 5. Fallback nếu chưa cấu hình Gemini API Key hoặc Key lỗi
+    let fallbackAnswer = '';
+    if (relevantChunks.length > 0) {
+      fallbackAnswer = `Dựa trên ghi chú trong công việc **"${relevantChunks[0].task_title}"**, hệ thống tìm thấy nội dung liên quan:\n\n> ${relevantChunks[0].content_chunk.slice(0, 300)}...\n\n*(💡 Bạn hãy thêm Gemini API Token trong phần **Cài đặt** để trợ lý AI phân tích và giải đáp thông minh hơn)*`;
+    } else {
+      fallbackAnswer = `Hệ thống chưa tìm thấy ghi chú nào trực tiếp liên quan đến câu hỏi "${query}".\n\n*(💡 Hãy thêm Gemini API Token trong phần **Cài đặt** để AI có thể trò chuyện và phân tích linh hoạt hơn)*`;
+    }
+
+    return {
+      answer: fallbackAnswer,
+      relevant_chunks: relevantChunks,
+      used_gemini: false,
     };
   }
 

@@ -1,4 +1,6 @@
 import prisma from '../config/prisma';
+import { GoogleGenerativeAI } from '@google/generative-ai';
+import { ApiError } from '../utils/apiError';
 
 export class UserSettingsService {
   static async getSettings(userId?: number) {
@@ -36,5 +38,37 @@ export class UserSettingsService {
         ...(data.system_instruction !== undefined && { system_instruction: data.system_instruction }),
       },
     });
+  }
+
+  static async testApiKey(apiKey?: string, userId?: number) {
+    let keyToTest = apiKey?.trim();
+    if (!keyToTest) {
+      const settings = await this.getSettings(userId);
+      keyToTest = settings.gemini_api_key?.trim() || '';
+    }
+
+    if (!keyToTest) {
+      throw ApiError.badRequest('Vui lòng nhập Gemini API Key để kiểm tra');
+    }
+
+    try {
+      const genAI = new GoogleGenerativeAI(keyToTest);
+      // Kiểm tra bằng model embedding hoặc gemini-1.5-flash
+      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+      const result = await model.generateContent('Xin chào, vui lòng phản hồi đúng từ OK nếu nhận được.');
+      const responseText = result.response.text();
+
+      return {
+        valid: true,
+        message: 'Kết nối Google Gemini thành công! API Key hoạt động bình thường.',
+        sample: responseText.trim(),
+      };
+    } catch (error: any) {
+      const errorMsg = error?.message || String(error);
+      return {
+        valid: false,
+        message: `Kiểm tra kết nối thất bại: ${errorMsg}`,
+      };
+    }
   }
 }

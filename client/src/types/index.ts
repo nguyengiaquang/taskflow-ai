@@ -81,3 +81,21 @@ export interface ActiveTimerData {
 export type ViewMode = 'list' | 'kanban' | 'calendar';
 
 export type NavTab = 'all_tasks' | 'calendar' | 'ai_chat' | 'settings';
+
+export interface UserSettings {
+  id: number;
+  user_id?: number | null;
+  gemini_api_key?: string | null;
+  system_instruction?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AiPersona {
+  id: string;
+  name: string;
+  icon: string;
+  badge: string;
+  description: string;
+  instructionTemplate: string;
+}

@@ -8,6 +8,7 @@ import { TaskDrawer } from './components/TaskDrawer';
 import { CreateTaskModal } from './components/CreateTaskModal';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { AiChatHub } from './components/AiChatHub';
+import { SettingsView } from './components/SettingsView';
 import { FloatingTimerBar } from './components/FloatingTimerBar';
 import { AuthModal } from './components/AuthModal';
 import { AuthScreen } from './components/AuthScreen';
@@ -413,21 +414,17 @@ export function App() {
               handleNavTabChange('all_tasks');
               setSelectedTaskId(taskId);
             }}
+            onOpenSettings={() => handleNavTabChange('settings')}
           />
         ) : activeNavTab === 'settings' ? (
-          <div className="flex-1 flex items-center justify-center p-8 text-center text-slate-500">
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-md">
-              <h3 className="font-bold text-slate-800 text-base mb-2">Cấu hình Hệ thống</h3>
-              <p className="text-xs text-slate-500 mb-4">
-                Backend đang kết nối tới PostgreSQL <code>tttn_task_db</code> và Gemini Embedding <code>text-embedding-004</code>.
-              </p>
-              <div className="text-left text-xs space-y-2 bg-slate-50 p-3 rounded-lg border border-slate-100 font-mono">
-                <div>API URL: http://localhost:5000/api</div>
-                <div>Status: {serverOnline ? 'Connected ✅' : 'Disconnected ❌'}</div>
-                <div>Vector Dimension: 768</div>
-              </div>
-            </div>
-          </div>
+          <SettingsView
+            groups={groups}
+            serverOnline={serverOnline}
+            onRefreshData={async () => {
+              await loadGroups();
+              await loadTasks();
+            }}
+          />
         ) : (
           <>
             {/* Header Workspace */}

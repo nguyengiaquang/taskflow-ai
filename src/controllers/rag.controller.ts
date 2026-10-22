@@ -24,6 +24,20 @@ export class RagController {
   }
 
   /**
+   * POST /api/rag/chat
+   * Trò chuyện và nhận câu trả lời AI từ Gemini kết hợp ngữ cảnh RAG
+   */
+  static async chat(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { query, scope_filter } = req.body;
+      const result = await RagService.chatWithAi(query, scope_filter, req.user?.id);
+      return ApiResponse.success(res, result, 'Trợ lý AI đã trả lời thành công');
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  /**
    * POST /api/rag/index-task/:taskId
    * Lập chỉ mục Vector cho 1 task cụ thể
    */

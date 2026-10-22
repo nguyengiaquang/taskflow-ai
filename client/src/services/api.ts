@@ -7,6 +7,7 @@ import {
   TaskStatus,
   User,
   TimeLog,
+  UserSettings,
 } from '../types';
 
 const BASE_URL = 'http://localhost:5000/api';
@@ -59,6 +60,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ name, color }),
     }),
+  updateGroup: (id: number, data: { name?: string; color?: string }) =>
+    request<Group>(`/groups/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
   deleteGroup: (id: number) =>
     request<null>(`/groups/${id}`, { method: 'DELETE' }),
 
@@ -69,6 +75,11 @@ export const api = {
     request<Tag>('/tags', {
       method: 'POST',
       body: JSON.stringify({ name, color, group_id }),
+    }),
+  updateTag: (id: number, data: { name?: string; color?: string; group_id?: number }) =>
+    request<Tag>(`/tags/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
     }),
   deleteTag: (id: number) =>
     request<null>(`/tags/${id}`, { method: 'DELETE' }),
@@ -134,7 +145,7 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
-  // 6. RAG API
+  // 6. RAG & AI Chat API
   searchRag: (query: string, scope_filter?: any, top_k = 5) =>
     request<{
       query: string;
@@ -150,10 +161,43 @@ export const api = {
       body: JSON.stringify({ query, scope_filter, top_k }),
     }),
 
+  chatWithAi: (query: string, scope_filter?: any) =>
+    request<{
+      answer: string;
+      relevant_chunks: Array<{
+        id: number;
+        task_id: number;
+        task_title: string;
+        content_chunk: string;
+        similarity_score: number;
+      }>;
+      used_gemini: boolean;
+      model?: string;
+    }>('/rag/chat', {
+      method: 'POST',
+      body: JSON.stringify({ query, scope_filter }),
+    }),
+
   indexTask: (taskId: number) =>
     request<{ chunks_created: number; message: string }>(`/rag/index-task/${taskId}`, {
       method: 'POST',
     }),
 
   getRagStatus: () => request<any>('/rag/status'),
+
+  // 7. Settings API
+  getSettings: () => request<UserSettings>('/settings'),
+  updateSettings: (data: {
+    gemini_api_key?: string | null;
+    system_instruction?: string | null;
+  }) =>
+    request<UserSettings>('/settings', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  testGeminiKey: (apiKey?: string) =>
+    request<{ valid: boolean; message: string; sample?: string }>('/settings/test-key', {
+      method: 'POST',
+      body: JSON.stringify({ gemini_api_key: apiKey }),
+    }),
 };

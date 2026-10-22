@@ -20,4 +20,14 @@ export class UserSettingsController {
       return next(error);
     }
   }
+
+  static async testApiKey(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { gemini_api_key } = req.body || {};
+      const result = await UserSettingsService.testApiKey(gemini_api_key, req.user?.id);
+      return ApiResponse.success(res, result, result.message);
+    } catch (error) {
+      return next(error);
+    }
+  }
 }

@@ -11,6 +11,9 @@ router.get('/status', RagController.getStatus);
 // POST /api/rag/search - Truy vấn các đoạn tương đồng ngữ nghĩa (Cosine Similarity)
 router.post('/search', validate(searchRagSchema), RagController.search);
 
+// POST /api/rag/chat - Hỏi đáp thông minh cùng AI kết hợp ngữ cảnh ghi chú
+router.post('/chat', validate(searchRagSchema), RagController.chat);
+
 // POST /api/rag/index-task/:taskId - Lập chỉ mục Vector cho ghi chú của 1 task
 router.post('/index-task/:taskId', validate(indexTaskParamSchema), RagController.indexTask);
 
