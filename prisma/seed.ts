@@ -1,4 +1,5 @@
 import { PrismaClient, TaskStatus } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -12,14 +13,28 @@ async function main() {
   await prisma.tag.deleteMany();
   await prisma.group.deleteMany();
   await prisma.userSettings.deleteMany();
+  await prisma.user.deleteMany();
 
   console.log('🧹 Đã dọn dẹp sạch dữ liệu cũ.');
+
+  // 0. Tạo User mẫu (Demo Account)
+  const hashedPassword = await bcrypt.hash('123456', 10);
+  const demoUser = await prisma.user.create({
+    data: {
+      email: 'admin@taskflow.ai',
+      password: hashedPassword,
+      name: 'Admin TaskFlow',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+    },
+  });
+  console.log('✅ Đã tạo User mẫu: admin@taskflow.ai / 123456');
 
   // 1. Tạo Groups
   const groupWork = await prisma.group.create({
     data: {
       name: 'Dự án & Công việc',
       color: '#4F46E5', // Indigo
+      user_id: demoUser.id,
     },
   });
 
@@ -27,6 +42,7 @@ async function main() {
     data: {
       name: 'Học tập & Nghiên cứu',
       color: '#0ea5e9', // Sky blue
+      user_id: demoUser.id,
     },
   });
 
@@ -34,6 +50,7 @@ async function main() {
     data: {
       name: 'Cá nhân & Phát triển',
       color: '#10B981', // Emerald
+      user_id: demoUser.id,
     },
   });
 
@@ -88,6 +105,7 @@ async function main() {
       title: 'Thiết kế Database Schema PostgreSQL & cấu hình Prisma ORM',
       status: TaskStatus.done,
       tag_id: tagDatabase.id,
+      user_id: demoUser.id,
       total_time_spent: 3600, // 1 giờ = 3600s
     },
   });
@@ -97,6 +115,7 @@ async function main() {
       title: 'Xây dựng REST API CRUD cho Groups, Tags, Tasks với Express',
       status: TaskStatus.in_progress,
       tag_id: tagBackend.id,
+      user_id: demoUser.id,
       total_time_spent: 2400, // 40 phút = 2400s
     },
   });
@@ -106,6 +125,7 @@ async function main() {
       title: 'Thiết kế giao diện bảng Kanban và tích hợp API',
       status: TaskStatus.todo,
       tag_id: tagFrontend.id,
+      user_id: demoUser.id,
       total_time_spent: 0,
     },
   });
@@ -115,6 +135,7 @@ async function main() {
       title: 'Báo cáo tiến độ đồ án thực tập tốt nghiệp tuần 1',
       status: TaskStatus.done,
       tag_id: tagMeeting.id,
+      user_id: demoUser.id,
       total_time_spent: 1800, // 30 phút = 1800s
     },
   });
@@ -124,6 +145,7 @@ async function main() {
       title: 'Đọc 30 trang sách Clean Architecture & Design Patterns',
       status: TaskStatus.todo,
       tag_id: tagReading.id,
+      user_id: demoUser.id,
       total_time_spent: 0,
     },
   });
@@ -215,6 +237,7 @@ async function main() {
   // 6. Tạo UserSettings
   await prisma.userSettings.create({
     data: {
+      user_id: demoUser.id,
       gemini_api_key: 'AIzaSyDemoKeyMockForProjectSetup123456789',
       system_instruction: 'Bạn là chuyên gia cố vấn lập trình và quản lý dự án. Hãy đưa ra gợi ý phân rã task và ước lượng thời gian hợp lý.',
     },

@@ -14,7 +14,8 @@ export class RagController {
       const results = await RagService.searchRelevantChunks(
         query,
         scope_filter,
-        top_k || 5
+        top_k || 5,
+        req.user?.id
       );
       return ApiResponse.success(res, results, 'Truy vấn tương đồng ngữ nghĩa thành công');
     } catch (error) {

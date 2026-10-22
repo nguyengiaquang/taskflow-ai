@@ -491,192 +491,213 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
       {/* ============================================================= */}
       {/* 2. VISUAL FORMAT & INSERT TOOLBAR (Thanh công cụ trực quan)    */}
       {/* ============================================================= */}
-      <div className="px-3 py-1.5 bg-white border-b border-slate-100 flex items-center justify-between text-xs text-slate-600 gap-1 overflow-x-auto select-none">
-        {/* Nhóm Chèn Khối nhanh (1-click block inserts) */}
-        <div className="flex items-center space-x-1 shrink-0">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-1">
-            Chèn:
-          </span>
+      <div className="px-3 py-1.5 bg-white border-b border-slate-100 flex items-center justify-between text-xs text-slate-600 gap-2 select-none relative z-30">
+        {/* Vùng cuộn ngang cho các nút Chèn & Định dạng khi màn hình hẹp */}
+        <div className="flex items-center space-x-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1">
+          {/* Nhóm Chèn Khối nhanh (1-click block inserts) */}
+          <div className="flex items-center space-x-1 shrink-0">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-1">
+              Chèn:
+            </span>
 
-          <button
-            type="button"
-            onClick={() => handleToolbarInsert('paragraph')}
-            className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition"
-            title="Đoạn văn bản thường"
-          >
-            <Pilcrow className="w-3.5 h-3.5 text-slate-500" />
-            <span className="text-[11px]">Văn bản</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleToolbarInsert('paragraph')}
+              className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition cursor-pointer"
+              title="Đoạn văn bản thường"
+            >
+              <Pilcrow className="w-3.5 h-3.5 text-slate-500" />
+              <span className="text-[11px]">Văn bản</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleToolbarInsert('heading-1')}
-            className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition"
-            title="Tiêu đề lớn cấp 1"
-          >
-            <Heading1 className="w-3.5 h-3.5 text-slate-500" />
-            <span className="text-[11px] font-bold">H1</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleToolbarInsert('heading-1')}
+              className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition cursor-pointer"
+              title="Tiêu đề lớn cấp 1"
+            >
+              <Heading1 className="w-3.5 h-3.5 text-slate-500" />
+              <span className="text-[11px] font-bold">H1</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleToolbarInsert('heading-2')}
-            className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition"
-            title="Tiêu đề mục cấp 2"
-          >
-            <Heading2 className="w-3.5 h-3.5 text-slate-500" />
-            <span className="text-[11px] font-semibold">H2</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleToolbarInsert('heading-2')}
+              className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition cursor-pointer"
+              title="Tiêu đề mục cấp 2"
+            >
+              <Heading2 className="w-3.5 h-3.5 text-slate-500" />
+              <span className="text-[11px] font-semibold">H2</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleToolbarInsert('checkbox-list')}
-            className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-emerald-600 transition"
-            title="Danh sách việc cần làm có ô tích (Checklist)"
-          >
-            <ListTodo className="w-3.5 h-3.5 text-emerald-600" />
-            <span className="text-[11px]">Checklist</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleToolbarInsert('checkbox-list')}
+              className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-emerald-600 transition cursor-pointer"
+              title="Danh sách việc cần làm có ô tích (Checklist)"
+            >
+              <ListTodo className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="text-[11px]">Checklist</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleToolbarInsert('bullet-list')}
-            className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition"
-            title="Danh sách dấu chấm đầu dòng"
-          >
-            <List className="w-3.5 h-3.5 text-slate-500" />
-            <span className="text-[11px]">Gạch đầu dòng</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleToolbarInsert('bullet-list')}
+              className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition cursor-pointer"
+              title="Danh sách dấu chấm đầu dòng"
+            >
+              <List className="w-3.5 h-3.5 text-slate-500" />
+              <span className="text-[11px]">Gạch đầu dòng</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleToolbarInsert('quote')}
-            className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition"
-            title="Khối trích dẫn nổi bật"
-          >
-            <Quote className="w-3.5 h-3.5 text-slate-500" />
-            <span className="text-[11px]">Trích dẫn</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleToolbarInsert('quote')}
+              className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-indigo-600 transition cursor-pointer"
+              title="Khối trích dẫn nổi bật"
+            >
+              <Quote className="w-3.5 h-3.5 text-slate-500" />
+              <span className="text-[11px]">Trích dẫn</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleToolbarInsert('code-block')}
-            className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-pink-600 transition"
-            title="Khối mã lập trình (Code block)"
-          >
-            <Code2 className="w-3.5 h-3.5 text-pink-500" />
-            <span className="text-[11px]">Mã code</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleToolbarInsert('code-block')}
+              className="flex items-center space-x-1 px-2 py-1 rounded-md hover:bg-slate-100 hover:text-pink-600 transition cursor-pointer"
+              title="Khối mã lập trình (Code block)"
+            >
+              <Code2 className="w-3.5 h-3.5 text-pink-500" />
+              <span className="text-[11px]">Mã code</span>
+            </button>
+          </div>
+
+          {/* Vách ngăn */}
+          <div className="h-4 w-px bg-slate-200 mx-1 shrink-0" />
+
+          {/* Nhóm Định dạng chữ cho đoạn chọn (B, I, Highlight, Code) */}
+          <div className="flex items-center space-x-1 shrink-0">
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleFormat('bold')}
+              className="p-1.5 hover:bg-slate-100 text-slate-600 hover:text-slate-900 rounded-md transition cursor-pointer"
+              title="In đậm chữ đang bôi đen (Ctrl+B)"
+            >
+              <Bold className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleFormat('italic')}
+              className="p-1.5 hover:bg-slate-100 text-slate-600 hover:text-slate-900 rounded-md transition cursor-pointer"
+              title="In nghiêng chữ đang bôi đen (Ctrl+I)"
+            >
+              <Italic className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleFormat('highlight')}
+              className="flex items-center space-x-1 px-1.5 py-1 hover:bg-amber-50 text-amber-700 rounded-md transition text-[11px] font-medium cursor-pointer"
+              title="Tô màu sáng chữ đang bôi đen"
+            >
+              <Highlighter className="w-3 h-3 text-amber-500" />
+              <span>Tô màu</span>
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleFormat('code')}
+              className="flex items-center space-x-1 px-1.5 py-1 hover:bg-pink-50 text-pink-700 rounded-md transition text-[11px] font-mono cursor-pointer"
+              title="Mã nội dòng chữ đang bôi đen"
+            >
+              <Code className="w-3 h-3 text-pink-500" />
+              <span>Inline</span>
+            </button>
+          </div>
         </div>
 
-        {/* Vách ngăn */}
-        <div className="h-4 w-px bg-slate-200 mx-1 shrink-0" />
-
-        {/* Nhóm Định dạng chữ cho đoạn chọn (B, I, Highlight, Code) */}
-        <div className="flex items-center space-x-1 shrink-0">
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => handleFormat('bold')}
-            className="p-1.5 hover:bg-slate-100 text-slate-600 hover:text-slate-900 rounded-md transition"
-            title="In đậm chữ đang bôi đen (Ctrl+B)"
-          >
-            <Bold className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => handleFormat('italic')}
-            className="p-1.5 hover:bg-slate-100 text-slate-600 hover:text-slate-900 rounded-md transition"
-            title="In nghiêng chữ đang bôi đen (Ctrl+I)"
-          >
-            <Italic className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => handleFormat('highlight')}
-            className="flex items-center space-x-1 px-1.5 py-1 hover:bg-amber-50 text-amber-700 rounded-md transition text-[11px] font-medium"
-            title="Tô màu sáng chữ đang bôi đen"
-          >
-            <Highlighter className="w-3 h-3 text-amber-500" />
-            <span>Tô màu</span>
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => handleFormat('code')}
-            className="flex items-center space-x-1 px-1.5 py-1 hover:bg-pink-50 text-pink-700 rounded-md transition text-[11px] font-mono"
-            title="Mã nội dòng chữ đang bôi đen"
-          >
-            <Code className="w-3 h-3 text-pink-500" />
-            <span>Inline</span>
-          </button>
-        </div>
-
-        {/* Vách ngăn */}
-        <div className="h-4 w-px bg-slate-200 mx-1 shrink-0" />
+        {/* Vách ngăn cố định */}
+        <div className="h-4 w-px bg-slate-200 mx-0.5 shrink-0" />
 
         {/* Menu Dropdown Mẫu ghi chú có sẵn (Templates) */}
         <div className="relative shrink-0">
           <button
             type="button"
             onClick={() => setIsTemplateMenuOpen(!isTemplateMenuOpen)}
-            className="flex items-center space-x-1.5 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-md transition text-xs font-semibold"
-            title="Chọn mẫu ghi chú định sẵn"
+            className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-lg transition text-xs font-semibold cursor-pointer border shadow-2xs ${
+              isTemplateMenuOpen
+                ? 'bg-indigo-100 text-indigo-900 border-indigo-300 ring-2 ring-indigo-400/20'
+                : 'bg-indigo-50/80 hover:bg-indigo-100/80 text-indigo-700 border-indigo-200/80'
+            }`}
+            title="Chọn mẫu tài liệu ghi chú có sẵn"
           >
-            <Sparkles className="w-3 h-3 text-indigo-600" />
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
             <span>Mẫu sẵn</span>
-            <ChevronDown className="w-3 h-3 text-indigo-400" />
+            <ChevronDown className={`w-3 h-3 text-indigo-500 transition-transform duration-200 ${isTemplateMenuOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {isTemplateMenuOpen && (
-            <div
-              className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-slate-200 p-1.5 z-40 animate-scaleUp"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                Chọn mẫu cấu trúc:
+            <>
+              {/* Backdrop để đóng khi click ra ngoài */}
+              <div
+                className="fixed inset-0 z-40 cursor-default"
+                onClick={() => setIsTemplateMenuOpen(false)}
+              />
+              <div
+                className="absolute right-0 top-full mt-1.5 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-scaleUp"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-2.5 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 mb-1">
+                  Chọn mẫu tài liệu cấu trúc:
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => applyTemplate('task_plan')}
+                  className="w-full flex items-center space-x-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-indigo-50/80 transition cursor-pointer group"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600 shrink-0 group-hover:scale-105 transition-transform">
+                    <ListPlus className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 group-hover:text-indigo-600 transition">Kế hoạch & Checklist</p>
+                    <p className="text-[10px] text-slate-400 truncate">Mục tiêu & đầu việc chi tiết</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => applyTemplate('meeting')}
+                  className="w-full flex items-center space-x-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-sky-50/80 transition cursor-pointer group"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-sky-100 flex items-center justify-center text-sky-600 shrink-0 group-hover:scale-105 transition-transform">
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 group-hover:text-sky-600 transition">Biên bản thảo luận</p>
+                    <p className="text-[10px] text-slate-400 truncate">Thời gian & kết luận cuộc họp</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => applyTemplate('code_spec')}
+                  className="w-full flex items-center space-x-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-pink-50/80 transition cursor-pointer group"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-pink-100 flex items-center justify-center text-pink-600 shrink-0 group-hover:scale-105 transition-transform">
+                    <Code className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 group-hover:text-pink-600 transition">Đặc tả kỹ thuật & API</p>
+                    <p className="text-[10px] text-slate-400 truncate">Code block & tài liệu endpoint</p>
+                  </div>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => applyTemplate('task_plan')}
-                className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 transition"
-              >
-                <ListPlus className="w-4 h-4 text-indigo-600 shrink-0" />
-                <div>
-                  <p className="text-xs font-semibold text-slate-800">Kế hoạch & Checklist</p>
-                  <p className="text-[10px] text-slate-400">Mục tiêu & đầu việc chi tiết</p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => applyTemplate('meeting')}
-                className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 transition"
-              >
-                <BookOpen className="w-4 h-4 text-sky-600 shrink-0" />
-                <div>
-                  <p className="text-xs font-semibold text-slate-800">Biên bản thảo luận</p>
-                  <p className="text-[10px] text-slate-400">Thời gian & kết luận cuộc họp</p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => applyTemplate('code_spec')}
-                className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 transition"
-              >
-                <Code className="w-4 h-4 text-pink-600 shrink-0" />
-                <div>
-                  <p className="text-xs font-semibold text-slate-800">Đặc tả kỹ thuật & API</p>
-                  <p className="text-[10px] text-slate-400">Code block & ghi chú hệ thống</p>
-                </div>
-              </button>
-            </div>
+            </>
           )}
         </div>
       </div>
@@ -703,7 +724,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
               <button
                 type="button"
                 onClick={() => applyTemplate('task_plan')}
-                className="flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-medium shadow-2xs transition"
+                className="flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-medium shadow-2xs transition cursor-pointer"
               >
                 <ListPlus className="w-3.5 h-3.5" />
                 <span>Kế hoạch & Checklist</span>
@@ -711,7 +732,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
               <button
                 type="button"
                 onClick={() => applyTemplate('meeting')}
-                className="flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-medium shadow-2xs transition"
+                className="flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-medium shadow-2xs transition cursor-pointer"
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>Biên bản thảo luận</span>
@@ -719,10 +740,10 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
               <button
                 type="button"
                 onClick={() => applyTemplate('code_spec')}
-                className="flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-medium shadow-2xs transition"
+                className="flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-medium shadow-2xs transition cursor-pointer"
               >
                 <Code className="w-3.5 h-3.5" />
-                <span>Kỹ thuật & Code Block</span>
+                <span>Đặc tả kỹ thuật & API</span>
               </button>
             </div>
           </div>

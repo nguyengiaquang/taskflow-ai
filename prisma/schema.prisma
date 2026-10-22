@@ -22,12 +22,34 @@ enum TaskStatus {
 // Models
 // -------------------------------------------------------------------
 
+// Table Users (Người dùng hệ thống)
+model User {
+  id         Int      @id @default(autoincrement())
+  email      String   @unique
+  password   String
+  name       String
+  avatar     String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  // Quan hệ 1-N tới Groups & Tasks
+  groups     Group[]
+  tasks      Task[]
+  settings   UserSettings?
+
+  @@map("users")
+}
+
 // Table Groups (Nhóm công việc)
 model Group {
   id         Int      @id @default(autoincrement())
   name       String
   color      String   // Mã màu hex hoặc tên màu, vd: #4F46E5
+  user_id    Int?     @map("user_id")
   created_at DateTime @default(now())
+
+  // Quan hệ tới User
+  user User? @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   // Quan hệ 1-N: 1 Nhóm có nhiều Tags
   tags Tag[]
@@ -58,9 +80,13 @@ model Task {
   title            String
   status           TaskStatus @default(todo)
   tag_id           Int?       // Nullable: Task có thể chưa gắn tag
+  user_id          Int?       @map("user_id")
   total_time_spent Int        @default(0) // Tính theo giây (seconds)
   created_at       DateTime   @default(now())
   updated_at       DateTime   @updatedAt
+
+  // Quan hệ tới User
+  user User? @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   // Quan hệ N-1 tới Tags
   tag Tag? @relation(fields: [tag_id], references: [id], onDelete: SetNull)
@@ -133,10 +159,13 @@ model DocumentChunk {
 // Table UserSettings (Cấu hình người dùng & AI)
 model UserSettings {
   id                 Int      @id @default(autoincrement())
+  user_id            Int?     @unique @map("user_id")
   gemini_api_key     String?
   system_instruction String?
   created_at         DateTime @default(now())
   updated_at         DateTime @updatedAt
+
+  user User? @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@map("user_settings")
 }

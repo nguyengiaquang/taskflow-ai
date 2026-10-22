@@ -2,7 +2,16 @@ import prisma from '../config/prisma';
 import { ApiError } from '../utils/apiError';
 
 export class TimeLogService {
-  static async getTimeLogsByTaskId(taskId: number) {
+  static async getTimeLogsByTaskId(taskId: number, userId?: number) {
+    if (userId !== undefined) {
+      const task = await prisma.task.findFirst({
+        where: { id: taskId, user_id: userId },
+      });
+      if (!task) {
+        throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId} hoặc bạn không có quyền`);
+      }
+    }
+
     return prisma.timeLog.findMany({
       where: { task_id: taskId },
       orderBy: { start_time: 'desc' },
@@ -25,11 +34,16 @@ export class TimeLogService {
   }
 
   /**
-   * Lấy task duy nhất đang trong trạng thái bật đếm giờ (end_time = null)
+   * Lấy task duy nhất đang trong trạng thái bật đếm giờ (end_time = null) của người dùng hiện tại
    */
-  static async getActiveTimer() {
+  static async getActiveTimer(userId?: number) {
+    const where: any = {
+      end_time: null,
+      task: userId !== undefined ? { user_id: userId } : { user_id: null },
+    };
+
     const activeLog = await prisma.timeLog.findFirst({
-      where: { end_time: null },
+      where,
       include: {
         task: {
           include: {
@@ -64,13 +78,16 @@ export class TimeLogService {
   }
 
   /**
-   * Bắt đầu đếm giờ cho 1 task
-   * - Kiểm tra và tự động pause/stop các task khác đang đếm giờ
+   * Bắt đầu đếm giờ cho 1 task của người dùng
+   * - Kiểm tra và tự động pause/stop các task khác của người dùng đang đếm giờ
    * - Tự động cập nhật task status sang 'in_progress' nếu đang là 'todo'
    */
-  static async startTimer(taskId: number) {
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
+  static async startTimer(taskId: number, userId?: number) {
+    const task = await prisma.task.findFirst({
+      where: {
+        id: taskId,
+        ...(userId !== undefined ? { user_id: userId } : {}),
+      },
       include: {
         tag: {
           include: {
@@ -81,7 +98,7 @@ export class TimeLogService {
     });
 
     if (!task) {
-      throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId}`);
+      throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId} hoặc bạn không có quyền`);
     }
 
     // Kiểm tra xem task này đã có timer đang chạy chưa
@@ -108,9 +125,12 @@ export class TimeLogService {
     const now = new Date();
 
     return prisma.$transaction(async (tx) => {
-      // 1. Tìm các task khác đang chạy timer (end_time = null) và dừng lại
+      // 1. Tìm các task khác của chính người dùng này đang chạy timer và dừng lại
       const otherActiveLogs = await tx.timeLog.findMany({
-        where: { end_time: null },
+        where: {
+          end_time: null,
+          ...(userId !== undefined ? { task: { user_id: userId } } : {}),
+        },
       });
 
       let pausedCount = 0;
@@ -179,18 +199,21 @@ export class TimeLogService {
   }
 
   /**
-   * Dừng đếm giờ cho 1 task
+   * Dừng đếm giờ cho 1 task của người dùng
    * - Tự động tính số giây thực tế trôi qua
    * - Cập nhật TimeLog (end_time, duration)
    * - Cộng dồn vào total_time_spent của Task
    */
-  static async stopTimer(taskId: number) {
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
+  static async stopTimer(taskId: number, userId?: number) {
+    const task = await prisma.task.findFirst({
+      where: {
+        id: taskId,
+        ...(userId !== undefined ? { user_id: userId } : {}),
+      },
     });
 
     if (!task) {
-      throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId}`);
+      throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId} hoặc bạn không có quyền`);
     }
 
     const activeLog = await prisma.timeLog.findFirst({
@@ -337,8 +360,12 @@ export class TimeLogService {
     });
   }
 
-  static async deleteTimeLog(id: number) {
+  static async deleteTimeLog(id: number, userId?: number) {
     const oldLog = await this.getTimeLogById(id);
+
+    if (userId !== undefined && oldLog.task && oldLog.task.user_id !== userId) {
+      throw ApiError.forbidden('Bạn không có quyền xóa nhật ký thời gian của công việc này');
+    }
 
     return prisma.$transaction(async (tx) => {
       const deleted = await tx.timeLog.delete({

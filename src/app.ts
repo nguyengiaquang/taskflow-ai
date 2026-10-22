@@ -1,21 +1,36 @@
 import express, { Application, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
 import apiRoutes from './routes';
 import { errorHandler } from './middlewares/errorHandler';
 import { ApiError } from './utils/apiError';
+import { optionalAuth } from './middlewares/auth.middleware';
 
 // Nạp biến môi trường từ .env
 dotenv.config();
 
 const app: Application = express();
 
-// Cấu hình CORS linh hoạt cho Frontend kết nối
-const clientUrl = process.env.CLIENT_URL || '*';
+// Cấu hình CORS cho phép truyền credentials và cookies
+const allowedOrigins = [
+  process.env.CLIENT_URL || 'http://localhost:3000',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:5173',
+];
+
 app.use(
   cors({
-    origin: clientUrl === '*' ? '*' : [clientUrl, 'http://localhost:3000', 'http://localhost:5173'],
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(null, true);
+      }
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
@@ -26,6 +41,12 @@ app.use(
 if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
+
+// Cookie parser middleware (phục vụ xác thực JWT qua HTTP-only cookies)
+app.use(cookieParser());
+
+// Tự động giải mã JWT cookie (nếu có) và gán req.user cho toàn bộ API
+app.use(optionalAuth);
 
 // Parse JSON và URL-encoded data
 app.use(express.json({ limit: '10mb' }));

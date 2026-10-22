@@ -11,8 +11,11 @@ import {
   Plus,
   Layers,
   Activity,
+  LogIn,
+  LogOut,
+  User as UserIcon,
 } from 'lucide-react';
-import { Group, Tag, NavTab } from '../types';
+import { Group, Tag, NavTab, User } from '../types';
 
 interface SidebarProps {
   groups: Group[];
@@ -26,6 +29,9 @@ interface SidebarProps {
   onCreateGroup: (name: string, color: string) => Promise<void>;
   onCreateTag: (name: string, color: string, groupId: number) => Promise<void>;
   serverOnline: boolean;
+  user: User | null;
+  onOpenAuthModal: () => void;
+  onLogout: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -39,6 +45,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCreateGroup,
   onCreateTag,
   serverOnline,
+  user,
+  onOpenAuthModal,
+  onLogout,
 }) => {
   // Trạng thái mở/gập các nhóm (Accordion state)
   const [collapsedGroups, setCollapsedGroups] = useState<Record<number, boolean>>({});
@@ -400,6 +409,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })
           )}
         </div>
+      </div>
+
+      {/* 3.5. Phần Tài khoản Người dùng (User Authentication Section) */}
+      <div className="p-3 border-t border-slate-100 bg-white">
+        {user ? (
+          <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition">
+            <div className="flex items-center space-x-2.5 min-w-0">
+              {user.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user.name}
+                  className="w-8 h-8 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  {user.name.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-slate-800 truncate leading-tight">
+                  {user.name}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate font-mono mt-0.5">
+                  {user.email}
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={onLogout}
+              title="Đăng xuất tài khoản"
+              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0 ml-1"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={onOpenAuthModal}
+            className="w-full flex items-center justify-center space-x-2 py-2 px-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-xl text-xs font-semibold shadow-xs hover:shadow-indigo-500/20 active:scale-[0.99] transition"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            <span>Đăng nhập / Đăng ký</span>
+          </button>
+        )}
       </div>
 
       {/* 4. Footer Sidebar */}

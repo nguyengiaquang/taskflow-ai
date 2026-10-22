@@ -5,15 +5,18 @@ export class NoteService {
   /**
    * Lấy nội dung ghi chú của một công việc (Task)
    */
-  static async getTaskNote(taskId: number) {
-    // 1. Kiểm tra task có tồn tại không
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
+  static async getTaskNote(taskId: number, userId?: number) {
+    // 1. Kiểm tra task có tồn tại và thuộc quyền user không
+    const task = await prisma.task.findFirst({
+      where: {
+        id: taskId,
+        ...(userId !== undefined ? { user_id: userId } : {}),
+      },
       select: { id: true, title: true },
     });
 
     if (!task) {
-      throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId}`);
+      throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId} hoặc bạn không có quyền`);
     }
 
     // 2. Tìm note tương ứng
@@ -46,15 +49,19 @@ export class NoteService {
     data: {
       content_text?: string | null;
       content_json?: any;
-    }
+    },
+    userId?: number
   ) {
-    // 1. Kiểm tra task có tồn tại không
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
+    // 1. Kiểm tra task có tồn tại và thuộc quyền user không
+    const task = await prisma.task.findFirst({
+      where: {
+        id: taskId,
+        ...(userId !== undefined ? { user_id: userId } : {}),
+      },
     });
 
     if (!task) {
-      throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId}`);
+      throw ApiError.notFound(`Không tìm thấy công việc với ID = ${taskId} hoặc bạn không có quyền`);
     }
 
     // 2. Upsert ghi chú (nếu đã có thì update, chưa có thì create)
@@ -77,7 +84,7 @@ export class NoteService {
     return note;
   }
 
-  static async getNoteById(id: number) {
+  static async getNoteById(id: number, userId?: number) {
     const note = await prisma.note.findUnique({
       where: { id },
       include: {
@@ -85,8 +92,8 @@ export class NoteService {
       },
     });
 
-    if (!note) {
-      throw ApiError.notFound(`Không tìm thấy ghi chú với ID = ${id}`);
+    if (!note || (userId !== undefined && note.task.user_id !== userId)) {
+      throw ApiError.notFound(`Không tìm thấy ghi chú với ID = ${id} hoặc bạn không có quyền`);
     }
 
     return note;
@@ -97,9 +104,10 @@ export class NoteService {
     data: {
       content_text?: string | null;
       content_json?: any;
-    }
+    },
+    userId?: number
   ) {
-    await this.getNoteById(id);
+    await this.getNoteById(id, userId);
 
     return prisma.note.update({
       where: { id },
@@ -112,8 +120,8 @@ export class NoteService {
     });
   }
 
-  static async deleteNote(id: number) {
-    await this.getNoteById(id);
+  static async deleteNote(id: number, userId?: number) {
+    await this.getNoteById(id, userId);
 
     return prisma.note.delete({
       where: { id },

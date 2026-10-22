@@ -82,11 +82,16 @@ export class VectorStoreService {
     scopeFilter?: ScopeFilter;
     topK?: number;
     minSimilarity?: number;
+    userId?: number;
   }): Promise<DocumentChunkItem[]> {
-    const { queryEmbedding, scopeFilter = {}, topK = 5, minSimilarity = 0.0 } = params;
+    const { queryEmbedding, scopeFilter = {}, topK = 5, minSimilarity = 0.0, userId } = params;
 
-    // Xây dựng điều kiện lọc theo Scope
+    // Xây dựng điều kiện lọc theo Scope và User
     const where: Prisma.DocumentChunkWhereInput = {};
+
+    if (userId !== undefined) {
+      where.task = { user_id: userId };
+    }
 
     const scope = scopeFilter.scope || 'all';
 

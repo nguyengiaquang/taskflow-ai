@@ -9,6 +9,9 @@ import { CreateTaskModal } from './components/CreateTaskModal';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { AiChatHub } from './components/AiChatHub';
 import { FloatingTimerBar } from './components/FloatingTimerBar';
+import { AuthModal } from './components/AuthModal';
+import { AuthScreen } from './components/AuthScreen';
+import { Sparkles } from 'lucide-react';
 import {
   Group,
   Tag,
@@ -17,10 +20,17 @@ import {
   NavTab,
   TaskStatus,
   ActiveTimerData,
+  User,
 } from './types';
 import { api } from './services/api';
 
 export function App() {
+  // Authentication states
+  const [user, setUser] = useState<User | null>(null);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+
   // Navigation & Selection states
   const [activeNavTab, setActiveNavTab] = useState<NavTab>('all_tasks');
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
@@ -120,14 +130,53 @@ export function App() {
   }, [activeTimer]);
 
   // Khởi động load dữ liệu
-  useEffect(() => {
-    loadGroups();
-    loadActiveTimer();
-  }, [loadGroups, loadActiveTimer]);
+  // 0. Kiểm tra phiên đăng nhập hiện tại từ Cookie HTTP-Only
+  const checkAuth = useCallback(async () => {
+    try {
+      const currentUser = await api.auth.getMe();
+      setUser(currentUser);
+    } catch {
+      setUser(null);
+    } finally {
+      setIsCheckingAuth(false);
+    }
+  }, []);
 
   useEffect(() => {
-    loadTasks();
-  }, [loadTasks]);
+    checkAuth();
+  }, [checkAuth]);
+
+  const handleAuthSuccess = (loggedUser: User) => {
+    setUser(loggedUser);
+    setSelectedGroupId(null);
+    setSelectedTagId(null);
+    setSelectedTaskId(null);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.auth.logout();
+    } catch (err) {
+      console.error('Lỗi khi đăng xuất:', err);
+    } finally {
+      setUser(null);
+      setSelectedGroupId(null);
+      setSelectedTagId(null);
+      setSelectedTaskId(null);
+      setGroups([]);
+      setTasks([]);
+      setActiveTimer(null);
+    }
+  };
+
+  // Nạp dữ liệu tự động khi có user hoặc khi bộ lọc tìm kiếm/tag/nhóm thay đổi
+  useEffect(() => {
+    if (user?.id) {
+      loadGroups();
+      loadActiveTimer();
+      loadTasks();
+    }
+  }, [user?.id, loadGroups, loadActiveTimer, loadTasks]);
 
   // Lấy danh sách phẳng tất cả Tags
   const allTags = groups.flatMap((g) => g.tags || []);
@@ -302,6 +351,26 @@ export function App() {
     }
   };
 
+  // 1. Màn hình chờ khi đang kiểm tra session cookie
+  if (isCheckingAuth) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-slate-950 text-white font-sans">
+        <div className="flex flex-col items-center">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center shadow-xl shadow-indigo-500/30 animate-pulse mb-4">
+            <Sparkles className="w-7 h-7 text-white" />
+          </div>
+          <p className="text-sm font-semibold tracking-wide text-slate-200">Đang khởi tạo TaskFlow AI...</p>
+          <p className="text-xs text-slate-500 mt-1">Đang kiểm tra phiên xác thực người dùng</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. Chế độ Bắt buộc Đăng nhập (Phương án 1 - Strict Auth): Chưa đăng nhập thì hiển thị AuthScreen
+  if (!user) {
+    return <AuthScreen onAuthSuccess={handleAuthSuccess} />;
+  }
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-slate-100 font-sans relative">
       {/* ============================================================= */}
@@ -323,6 +392,12 @@ export function App() {
         onCreateGroup={handleCreateGroup}
         onCreateTag={handleCreateTag}
         serverOnline={serverOnline}
+        user={user}
+        onOpenAuthModal={() => {
+          setAuthModalMode('login');
+          setIsAuthModalOpen(true);
+        }}
+        onLogout={handleLogout}
       />
 
       {/* ============================================================= */}
@@ -476,6 +551,14 @@ export function App() {
         loading={isDeletingTask}
         onConfirm={handleConfirmDeleteTask}
         onClose={() => setTaskToDelete(null)}
+      />
+
+      {/* Modal Xác thực tài khoản (Đăng nhập & Đăng ký với JWT Cookie) */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onAuthSuccess={handleAuthSuccess}
+        initialMode={authModalMode}
       />
     </div>
   );

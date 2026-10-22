@@ -81,9 +81,10 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
       setLoading(true);
       setNoteMessage(null);
       try {
-        const [taskData, noteData] = await Promise.all([
+        const [taskData, noteData, logsData] = await Promise.all([
           api.getTaskById(taskId),
           api.getTaskNote(taskId).catch(() => null),
+          api.getTimeLogs(taskId).catch(() => []),
         ]);
 
         setTask(taskData);
@@ -93,16 +94,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
 
         setNote(noteData);
         setContentText(noteData?.content_text || '');
-
-        // Lấy lịch sử time logs nếu có
-        fetch(`http://localhost:5000/api/time-logs/task/${taskId}`)
-          .then((r) => r.json())
-          .then((d) => {
-            if (d.success && Array.isArray(d.data)) {
-              setTimeLogs(d.data);
-            }
-          })
-          .catch(() => {});
+        setTimeLogs(logsData);
       } catch (err: any) {
         console.error('Lỗi khi tải chi tiết task:', err);
       } finally {
@@ -115,18 +107,11 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
 
   const isTimerRunning = Boolean(taskId && activeTimer?.task_id === taskId);
 
-  // Tự động làm mới dữ liệu task và lịch sử time logs khi timer của task dừng
+  // Tự động làm mới dữ liệu task và lịch sử time logs khi timer của task dừng hoặc chuyển trạng thái
   useEffect(() => {
     if (!isTimerRunning && taskId) {
       api.getTaskById(taskId).then(setTask).catch(() => {});
-      fetch(`http://localhost:5000/api/time-logs/task/${taskId}`)
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.success && Array.isArray(d.data)) {
-            setTimeLogs(d.data);
-          }
-        })
-        .catch(() => {});
+      api.getTimeLogs(taskId).then(setTimeLogs).catch(() => {});
     }
   }, [isTimerRunning, taskId]);
 
@@ -138,6 +123,8 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
       const updated = await api.getTaskById(task.id);
       setTask(updated);
       setStatus(updated.status);
+      const logs = await api.getTimeLogs(task.id).catch(() => []);
+      setTimeLogs(logs);
     } catch {}
   };
 
@@ -146,17 +133,31 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
     await onStopTimer(task.id);
     onTaskUpdated();
     try {
-      const [updated, logsRes] = await Promise.all([
+      const [updated, logs] = await Promise.all([
         api.getTaskById(task.id),
-        fetch(`http://localhost:5000/api/time-logs/task/${task.id}`)
-          .then((r) => r.json())
-          .catch(() => null),
+        api.getTimeLogs(task.id).catch(() => []),
       ]);
       setTask(updated);
-      if (logsRes?.success && Array.isArray(logsRes.data)) {
-        setTimeLogs(logsRes.data);
-      }
+      setTimeLogs(logs);
     } catch {}
+  };
+
+  const handleDeleteTimeLog = async (logId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await api.deleteTimeLog(logId);
+      if (taskId) {
+        const [updated, logs] = await Promise.all([
+          api.getTaskById(taskId),
+          api.getTimeLogs(taskId).catch(() => []),
+        ]);
+        setTask(updated);
+        setTimeLogs(logs);
+        onTaskUpdated();
+      }
+    } catch (err) {
+      console.error('Lỗi khi xóa time log:', err);
+    }
   };
 
   const formatSeconds = (totalSeconds: number) => {
@@ -166,6 +167,16 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
     const secs = totalSeconds % 60;
     if (hrs > 0) return `${hrs}h ${mins}m`;
     return `${mins}m ${secs}s`;
+  };
+
+  const formatLogDuration = (duration: number) => {
+    if (duration <= 0) return '< 1 giây';
+    const hrs = Math.floor(duration / 3600);
+    const mins = Math.floor((duration % 3600) / 60);
+    const secs = duration % 60;
+    if (hrs > 0) return `${hrs}h ${mins}p ${secs > 0 ? `${secs}s` : ''}`.trim();
+    if (mins > 0) return `${mins}p ${secs > 0 ? `${secs}s` : ''}`.trim();
+    return `${secs} giây`;
   };
 
   const formatTimeHHMMSS = (totalSec: number) => {
@@ -548,34 +559,88 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                   </div>
 
                   {timeLogs.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400">
-                      Chưa có phiên làm việc nào được ghi lại cho công việc này.
+                    <div className="py-6 text-center text-xs text-slate-400 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+                      <Clock className="w-6 h-6 mx-auto mb-1.5 opacity-30 text-slate-400" />
+                      <p>Chưa có phiên làm việc nào được ghi lại cho công việc này.</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">Bấm &quot;Bắt đầu bấm giờ&quot; để ghi nhận phiên mới</p>
                     </div>
                   ) : (
-                    <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                      {timeLogs.map((log) => (
-                        <div
-                          key={log.id}
-                          className="flex items-center justify-between p-2.5 bg-slate-50/70 hover:bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-600 transition"
-                        >
-                          <div className="flex items-center space-x-2">
-                            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                            <span>
-                              {new Date(log.start_time).toLocaleDateString('vi-VN', {
-                                day: '2-digit',
-                                month: '2-digit',
-                              })}{' '}
-                              {new Date(log.start_time).toLocaleTimeString('vi-VN', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </span>
+                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                      {timeLogs.map((log) => {
+                        const isRunning = !log.end_time;
+                        return (
+                          <div
+                            key={log.id}
+                            className={`flex items-center justify-between p-2.5 rounded-xl border text-xs transition group ${
+                              isRunning
+                                ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900 ring-1 ring-emerald-300/40'
+                                : 'bg-slate-50/70 hover:bg-slate-50 border-slate-100 text-slate-700'
+                            }`}
+                          >
+                            <div className="flex items-center space-x-2.5 min-w-0">
+                              <div
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                  isRunning
+                                    ? 'bg-emerald-100 text-emerald-600'
+                                    : 'bg-indigo-50 text-indigo-600'
+                                }`}
+                              >
+                                <Clock className="w-3.5 h-3.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center space-x-1.5 font-medium truncate">
+                                  <span>
+                                    {new Date(log.start_time).toLocaleDateString('vi-VN', {
+                                      day: '2-digit',
+                                      month: '2-digit',
+                                    })}
+                                  </span>
+                                  <span className="text-slate-300">•</span>
+                                  <span className="font-mono text-slate-600">
+                                    {new Date(log.start_time).toLocaleTimeString('vi-VN', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                    {log.end_time && (
+                                      <> - {new Date(log.end_time).toLocaleTimeString('vi-VN', {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })}</>
+                                    )}
+                                  </span>
+                                </div>
+                                <div className="text-[10px] text-slate-400 mt-0.5">
+                                  {isRunning ? 'Phiên đang diễn ra...' : 'Đã hoàn thành'}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-2 shrink-0 ml-2">
+                              {isRunning ? (
+                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold animate-pulse">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                  <span>Đang bấm giờ</span>
+                                </span>
+                              ) : (
+                                <span className="font-mono font-bold text-indigo-600 px-2 py-0.5 bg-indigo-50/80 rounded-md">
+                                  +{formatLogDuration(log.duration)}
+                                </span>
+                              )}
+
+                              {!isRunning && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDeleteTimeLog(log.id, e)}
+                                  title="Xóa phiên làm việc này"
+                                  className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </div>
-                          <span className="font-mono font-bold text-indigo-600">
-                            +{Math.floor(log.duration / 60)}p {log.duration % 60}s
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

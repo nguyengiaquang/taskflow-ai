@@ -11,12 +11,15 @@ export class TaskController {
     try {
       const { status, tag_id, group_id, search } = req.query;
 
-      const tasks = await TaskService.getTasks({
-        status: status as TaskStatus | undefined,
-        tag_id: tag_id ? parseInt(tag_id as string, 10) : undefined,
-        group_id: group_id ? parseInt(group_id as string, 10) : undefined,
-        search: search as string | undefined,
-      });
+      const tasks = await TaskService.getTasks(
+        {
+          status: status as TaskStatus | undefined,
+          tag_id: tag_id ? parseInt(tag_id as string, 10) : undefined,
+          group_id: group_id ? parseInt(group_id as string, 10) : undefined,
+          search: search as string | undefined,
+        },
+        req.user?.id
+      );
 
       return ApiResponse.success(res, tasks, 'Lấy danh sách công việc thành công');
     } catch (error) {
@@ -27,7 +30,7 @@ export class TaskController {
   static async getTaskById(req: Request, res: Response, next: NextFunction) {
     try {
       const id = parseId(req.params.id);
-      const task = await TaskService.getTaskById(id);
+      const task = await TaskService.getTaskById(id, req.user?.id);
       return ApiResponse.success(res, task, 'Lấy thông tin công việc thành công');
     } catch (error) {
       return next(error);
@@ -36,7 +39,7 @@ export class TaskController {
 
   static async createTask(req: Request, res: Response, next: NextFunction) {
     try {
-      const newTask = await TaskService.createTask(req.body);
+      const newTask = await TaskService.createTask(req.body, req.user?.id);
       return ApiResponse.created(res, newTask, 'Tạo công việc mới thành công');
     } catch (error) {
       return next(error);
@@ -46,7 +49,7 @@ export class TaskController {
   static async updateTask(req: Request, res: Response, next: NextFunction) {
     try {
       const id = parseId(req.params.id);
-      const updatedTask = await TaskService.updateTask(id, req.body);
+      const updatedTask = await TaskService.updateTask(id, req.body, req.user?.id);
       return ApiResponse.success(res, updatedTask, 'Cập nhật công việc thành công');
     } catch (error) {
       return next(error);
@@ -56,7 +59,7 @@ export class TaskController {
   static async deleteTask(req: Request, res: Response, next: NextFunction) {
     try {
       const id = parseId(req.params.id);
-      await TaskService.deleteTask(id);
+      await TaskService.deleteTask(id, req.user?.id);
       return ApiResponse.success(res, null, 'Xóa công việc thành công');
     } catch (error) {
       return next(error);
@@ -69,12 +72,12 @@ export class TaskController {
 
   /**
    * POST /api/tasks/:id/start-timer
-   * Bắt đầu đếm giờ cho 1 task (tự động pause các task đang chạy khác)
+   * Bắt đầu đếm giờ cho 1 task (tự động pause các task đang chạy khác của người dùng)
    */
   static async startTimer(req: Request, res: Response, next: NextFunction) {
     try {
       const id = parseId(req.params.id);
-      const result = await TimeLogService.startTimer(id);
+      const result = await TimeLogService.startTimer(id, req.user?.id);
       return ApiResponse.success(res, result, result.message);
     } catch (error) {
       return next(error);
@@ -88,7 +91,7 @@ export class TaskController {
   static async stopTimer(req: Request, res: Response, next: NextFunction) {
     try {
       const id = parseId(req.params.id);
-      const result = await TimeLogService.stopTimer(id);
+      const result = await TimeLogService.stopTimer(id, req.user?.id);
       return ApiResponse.success(res, result, result.message);
     } catch (error) {
       return next(error);
@@ -97,11 +100,11 @@ export class TaskController {
 
   /**
    * GET /api/tasks/active-timer
-   * Lấy ra task duy nhất đang trong trạng thái bật đếm giờ
+   * Lấy ra task duy nhất đang trong trạng thái bật đếm giờ của người dùng hiện tại
    */
-  static async getActiveTimer(_req: Request, res: Response, next: NextFunction) {
+  static async getActiveTimer(req: Request, res: Response, next: NextFunction) {
     try {
-      const activeTimer = await TimeLogService.getActiveTimer();
+      const activeTimer = await TimeLogService.getActiveTimer(req.user?.id);
       if (!activeTimer) {
         return ApiResponse.success(
           res,
@@ -130,7 +133,7 @@ export class TaskController {
   static async getTaskNote(req: Request, res: Response, next: NextFunction) {
     try {
       const id = parseId(req.params.id);
-      const note = await NoteService.getTaskNote(id);
+      const note = await NoteService.getTaskNote(id, req.user?.id);
       return ApiResponse.success(res, note, 'Lấy nội dung ghi chú thành công');
     } catch (error) {
       return next(error);
@@ -145,7 +148,7 @@ export class TaskController {
   static async updateTaskNote(req: Request, res: Response, next: NextFunction) {
     try {
       const id = parseId(req.params.id);
-      const updatedNote = await NoteService.upsertTaskNote(id, req.body);
+      const updatedNote = await NoteService.upsertTaskNote(id, req.body, req.user?.id);
       return ApiResponse.success(res, updatedNote, 'Cập nhật ghi chú thành công');
     } catch (error) {
       return next(error);

@@ -7,7 +7,7 @@ export class TimeLogController {
   static async getTimeLogsByTaskId(req: Request, res: Response, next: NextFunction) {
     try {
       const taskId = parseId(req.params.taskId);
-      const logs = await TimeLogService.getTimeLogsByTaskId(taskId);
+      const logs = await TimeLogService.getTimeLogsByTaskId(taskId, req.user?.id);
       return ApiResponse.success(res, logs, 'Lấy danh sách nhật ký thời gian thành công');
     } catch (error) {
       return next(error);
@@ -46,7 +46,7 @@ export class TimeLogController {
   static async deleteTimeLog(req: Request, res: Response, next: NextFunction) {
     try {
       const id = parseId(req.params.id);
-      await TimeLogService.deleteTimeLog(id);
+      await TimeLogService.deleteTimeLog(id, req.user?.id);
       return ApiResponse.success(res, null, 'Xóa nhật ký thời gian thành công');
     } catch (error) {
       return next(error);

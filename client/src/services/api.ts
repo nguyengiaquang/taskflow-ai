@@ -5,6 +5,8 @@ import {
   Note,
   ActiveTimerData,
   TaskStatus,
+  User,
+  TimeLog,
 } from '../types';
 
 const BASE_URL = 'http://localhost:5000/api';
@@ -13,6 +15,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const url = `${BASE_URL}${endpoint}`;
   const response = await fetch(url, {
     ...options,
+    credentials: 'include', // Cho phép gửi và nhận cookies (JWT HttpOnly)
     headers: {
       'Content-Type': 'application/json',
       ...(options.headers || {}),
@@ -29,6 +32,26 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 export const api = {
+  // 0. Auth API
+  auth: {
+    login: (data: { email: string; password: string }) =>
+      request<{ user: User; token: string }>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    register: (data: { name: string; email: string; password: string }) =>
+      request<{ user: User; token: string }>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    logout: () => request<null>('/auth/logout', { method: 'POST' }),
+    getMe: () => request<User>('/auth/me'),
+    updateProfile: (data: { name?: string; avatar?: string | null }) =>
+      request<User>('/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+  },
   // 1. Groups API
   getGroups: () => request<Group[]>('/groups'),
   createGroup: (name: string, color: string) =>
@@ -97,6 +120,8 @@ export const api = {
     }>(`/tasks/${taskId}/stop-timer`, { method: 'POST' }),
 
   getActiveTimer: () => request<ActiveTimerData | null>('/tasks/active-timer'),
+  getTimeLogs: (taskId: number) => request<TimeLog[]>(`/time-logs/task/${taskId}`),
+  deleteTimeLog: (id: number) => request<null>(`/time-logs/${id}`, { method: 'DELETE' }),
 
   // 5. Task Notes API
   getTaskNote: (taskId: number) => request<Note>(`/tasks/${taskId}/note`),

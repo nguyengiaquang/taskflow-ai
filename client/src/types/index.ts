@@ -1,5 +1,14 @@
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
 
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  avatar?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Group {
   id: number;
   name: string;

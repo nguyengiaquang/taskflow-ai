@@ -156,7 +156,8 @@ export class RagService {
   static async searchRelevantChunks(
     query: string,
     scopeFilter: ScopeFilter = { scope: 'all' },
-    topK = 5
+    topK = 5,
+    userId?: number
   ): Promise<SearchRelevantChunksResult> {
     if (!query || !query.trim()) {
       throw ApiError.badRequest('Câu hỏi truy vấn (query) không được để trống');
@@ -165,12 +166,13 @@ export class RagService {
     // 1. Chuyển câu hỏi của người dùng thành Vector Embedding
     const queryEmbedding = await EmbeddingService.embedText(query.trim());
 
-    // 2. Tìm kiếm các Chunks tương đồng trong Database
+    // 2. Tìm kiếm các Chunks tương đồng trong Database của người dùng
     const results = await VectorStoreService.searchChunks({
       queryEmbedding,
       scopeFilter,
       topK,
       minSimilarity: 0.05, // Lọc bỏ các kết quả hoàn toàn không liên quan
+      userId,
     });
 
     return {

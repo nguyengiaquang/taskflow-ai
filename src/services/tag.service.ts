@@ -1,10 +1,23 @@
 import prisma from '../config/prisma';
+import { Prisma } from '@prisma/client';
 import { ApiError } from '../utils/apiError';
 
 export class TagService {
-  static async getAllTags(groupId?: number) {
+  static async getAllTags(groupId?: number, userId?: number) {
+    const where: Prisma.TagWhereInput = {};
+
+    if (groupId) {
+      where.group_id = groupId;
+    }
+
+    if (userId !== undefined) {
+      where.group = { user_id: userId };
+    } else {
+      where.group = { user_id: null };
+    }
+
     return prisma.tag.findMany({
-      where: groupId ? { group_id: groupId } : undefined,
+      where,
       orderBy: { created_at: 'desc' },
       include: {
         group: {
@@ -15,19 +28,26 @@ export class TagService {
           },
         },
         _count: {
-          select: { tasks: true },
+          select: {
+            tasks: userId !== undefined ? { where: { user_id: userId } } : true,
+          },
         },
       },
     });
   }
 
-  static async getTagById(id: number) {
-    const tag = await prisma.tag.findUnique({
-      where: { id },
+  static async getTagById(id: number, userId?: number) {
+    const tag = await prisma.tag.findFirst({
+      where: {
+        id,
+        ...(userId !== undefined ? { group: { user_id: userId } } : {}),
+      },
       include: {
         group: true,
         _count: {
-          select: { tasks: true },
+          select: {
+            tasks: userId !== undefined ? { where: { user_id: userId } } : true,
+          },
         },
       },
     });
@@ -39,14 +59,20 @@ export class TagService {
     return tag;
   }
 
-  static async createTag(data: { name: string; color: string; group_id: number }) {
-    // Kiểm tra Group có tồn tại không
-    const group = await prisma.group.findUnique({
-      where: { id: data.group_id },
+  static async createTag(
+    data: { name: string; color: string; group_id: number },
+    userId?: number
+  ) {
+    // Kiểm tra Group có tồn tại và thuộc quyền của User không
+    const group = await prisma.group.findFirst({
+      where: {
+        id: data.group_id,
+        ...(userId !== undefined ? { user_id: userId } : {}),
+      },
     });
 
     if (!group) {
-      throw ApiError.badRequest(`Nhóm (Group) với ID = ${data.group_id} không tồn tại`);
+      throw ApiError.badRequest(`Nhóm (Group) với ID = ${data.group_id} không tồn tại hoặc bạn không có quyền`);
     }
 
     return prisma.tag.create({
@@ -63,16 +89,20 @@ export class TagService {
 
   static async updateTag(
     id: number,
-    data: { name?: string; color?: string; group_id?: number }
+    data: { name?: string; color?: string; group_id?: number },
+    userId?: number
   ) {
-    await this.getTagById(id);
+    await this.getTagById(id, userId);
 
     if (data.group_id) {
-      const group = await prisma.group.findUnique({
-        where: { id: data.group_id },
+      const group = await prisma.group.findFirst({
+        where: {
+          id: data.group_id,
+          ...(userId !== undefined ? { user_id: userId } : {}),
+        },
       });
       if (!group) {
-        throw ApiError.badRequest(`Nhóm (Group) với ID = ${data.group_id} không tồn tại`);
+        throw ApiError.badRequest(`Nhóm (Group) với ID = ${data.group_id} không tồn tại hoặc bạn không có quyền`);
       }
     }
 
@@ -89,8 +119,8 @@ export class TagService {
     });
   }
 
-  static async deleteTag(id: number) {
-    await this.getTagById(id);
+  static async deleteTag(id: number, userId?: number) {
+    await this.getTagById(id, userId);
 
     return prisma.tag.delete({
       where: { id },

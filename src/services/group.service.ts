@@ -1,9 +1,13 @@
 import prisma from '../config/prisma';
+import { Prisma } from '@prisma/client';
 import { ApiError } from '../utils/apiError';
 
 export class GroupService {
-  static async getAllGroups() {
+  static async getAllGroups(userId?: number) {
+    const where: Prisma.GroupWhereInput = userId !== undefined ? { user_id: userId } : { user_id: null };
+
     return prisma.group.findMany({
+      where,
       orderBy: { created_at: 'desc' },
       include: {
         tags: {
@@ -12,7 +16,9 @@ export class GroupService {
             name: true,
             color: true,
             _count: {
-              select: { tasks: true },
+              select: {
+                tasks: userId !== undefined ? { where: { user_id: userId } } : true,
+              },
             },
           },
         },
@@ -23,14 +29,19 @@ export class GroupService {
     });
   }
 
-  static async getGroupById(id: number) {
-    const group = await prisma.group.findUnique({
-      where: { id },
+  static async getGroupById(id: number, userId?: number) {
+    const group = await prisma.group.findFirst({
+      where: {
+        id,
+        ...(userId !== undefined ? { user_id: userId } : {}),
+      },
       include: {
         tags: {
           include: {
             _count: {
-              select: { tasks: true },
+              select: {
+                tasks: userId !== undefined ? { where: { user_id: userId } } : true,
+              },
             },
           },
         },
@@ -44,17 +55,18 @@ export class GroupService {
     return group;
   }
 
-  static async createGroup(data: { name: string; color: string }) {
+  static async createGroup(data: { name: string; color: string }, userId?: number) {
     return prisma.group.create({
       data: {
         name: data.name.trim(),
         color: data.color.trim(),
+        user_id: userId || null,
       },
     });
   }
 
-  static async updateGroup(id: number, data: { name?: string; color?: string }) {
-    await this.getGroupById(id);
+  static async updateGroup(id: number, data: { name?: string; color?: string }, userId?: number) {
+    await this.getGroupById(id, userId);
 
     return prisma.group.update({
       where: { id },
@@ -65,8 +77,8 @@ export class GroupService {
     });
   }
 
-  static async deleteGroup(id: number) {
-    await this.getGroupById(id);
+  static async deleteGroup(id: number, userId?: number) {
+    await this.getGroupById(id, userId);
 
     return prisma.group.delete({
       where: { id },
