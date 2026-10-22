@@ -201,6 +201,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
 
+    if (apiKey.trim().startsWith('AIzaSyDemo') || apiKey.trim().length < 30) {
+      setTestResult({
+        valid: false,
+        message:
+          'Khóa API này là khóa mẫu demo. Vui lòng truy cập https://aistudio.google.com/app/apikey để tạo và dán khóa API thật (bắt đầu bằng AIzaSy... và dài khoảng 39 ký tự).',
+      });
+      return;
+    }
+
     setTestingKey(true);
     setTestResult(null);
     try {
@@ -420,7 +429,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       Google Gemini API Token
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Sử dụng cho mô hình nhúng <code className="text-indigo-600 font-mono">text-embedding-004</code> và mô hình ngôn ngữ <code className="text-purple-600 font-mono">gemini-1.5-flash</code>.
+                      Sử dụng cho mô hình nhúng <code className="text-indigo-600 font-mono">text-embedding-004</code> và mô hình ngôn ngữ <code className="text-purple-600 font-mono">gemini-2.0-flash / 2.5-flash</code>.
                     </p>
                   </div>
                 </div>

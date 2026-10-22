@@ -220,27 +220,42 @@ export class RagService {
             .join('\n\n')
         : 'Không tìm thấy ghi chú công việc nào có liên quan trong cơ sở dữ liệu.';
 
-    // 4. Nếu có API key hợp lệ -> Gọi Gemini 1.5 Flash
+    // 4. Nếu có API key hợp lệ -> Gọi mô hình Gemini khả dụng
     if (geminiKey && geminiKey.length > 10 && !geminiKey.startsWith('AIzaSyDemoKeyMock')) {
-      try {
-        const genAI = new GoogleGenerativeAI(geminiKey);
-        const model = genAI.getGenerativeModel({
-          model: 'gemini-1.5-flash',
-          systemInstruction: `${systemInstruction}\n\nHƯỚNG DẪN BẮT BUỘC:\n- Hãy ưu tiên sử dụng thông tin từ 'Ngữ cảnh ghi chú công việc' được cung cấp bên dưới.\n- Nếu thông tin trong ghi chú đủ để giải đáp, hãy tóm tắt và dẫn chứng rõ ràng.\n- Định dạng câu trả lời bằng Markdown đẹp mắt, có bullet points nếu thích hợp.`,
-        });
+      const activeModelName = await UserSettingsService.getAvailableGenerativeModel(geminiKey);
+      const candidates = Array.from(
+        new Set([
+          activeModelName,
+          'gemini-2.5-flash',
+          'gemini-2.0-flash',
+          'gemini-flash-latest',
+          'gemini-1.5-flash-latest',
+          'gemini-1.5-flash',
+          'gemini-pro',
+        ].filter(Boolean))
+      );
 
-        const prompt = `Ngữ cảnh ghi chú công việc của tôi:\n${contextText}\n\nCâu hỏi của tôi:\n${query}`;
-        const response = await model.generateContent(prompt);
-        const answer = response.response.text();
+      const genAI = new GoogleGenerativeAI(geminiKey);
+      for (const mName of candidates) {
+        try {
+          const model = genAI.getGenerativeModel({
+            model: mName,
+            systemInstruction: `${systemInstruction}\n\nHƯỚNG DẪN BẮT BUỘC:\n- Hãy ưu tiên sử dụng thông tin từ 'Ngữ cảnh ghi chú công việc' được cung cấp bên dưới.\n- Nếu thông tin trong ghi chú đủ để giải đáp, hãy tóm tắt và dẫn chứng rõ ràng.\n- Định dạng câu trả lời bằng Markdown đẹp mắt, có bullet points nếu thích hợp.`,
+          });
 
-        return {
-          answer,
-          relevant_chunks: relevantChunks,
-          used_gemini: true,
-          model: 'gemini-1.5-flash',
-        };
-      } catch (err: any) {
-        console.warn('⚠️ Lỗi gọi Gemini chat model:', err?.message || err);
+          const prompt = `Ngữ cảnh ghi chú công việc của tôi:\n${contextText}\n\nCâu hỏi của tôi:\n${query}`;
+          const response = await model.generateContent(prompt);
+          const answer = response.response.text();
+
+          return {
+            answer,
+            relevant_chunks: relevantChunks,
+            used_gemini: true,
+            model: mName,
+          };
+        } catch (err: any) {
+          console.warn(`⚠️ Lỗi gọi Gemini model ${mName}:`, err?.message || err);
+        }
       }
     }
 
