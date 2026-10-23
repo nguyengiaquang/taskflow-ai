@@ -68,7 +68,7 @@ export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
             </p>
           </div>
           <p className="text-[11px] text-rose-500 font-medium">
-            ⚠️ Thao tác này sẽ xóa vĩnh viễn công việc, toàn bộ nhật ký thời gian và ghi chú liên quan khỏi hệ thống.
+            Thao tác này sẽ xóa vĩnh viễn công việc, toàn bộ nhật ký thời gian và ghi chú liên quan khỏi hệ thống.
           </p>
         </div>
 
