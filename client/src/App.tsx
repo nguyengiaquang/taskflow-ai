@@ -410,6 +410,7 @@ export function App() {
           <AiChatHub
             groups={groups}
             tags={allTags}
+            user={user}
             onOpenTask={(taskId) => {
               handleNavTabChange('all_tasks');
               setSelectedTaskId(taskId);

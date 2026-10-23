@@ -29,8 +29,8 @@ export class RagController {
    */
   static async chat(req: Request, res: Response, next: NextFunction) {
     try {
-      const { query, scope_filter } = req.body;
-      const result = await RagService.chatWithAi(query, scope_filter, req.user?.id);
+      const { query, scope_filter, history } = req.body;
+      const result = await RagService.chatWithAi(query, scope_filter, history, req.user?.id);
       return ApiResponse.success(res, result, 'Trợ lý AI đã trả lời thành công');
     } catch (error) {
       return next(error);

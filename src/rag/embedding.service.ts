@@ -28,22 +28,41 @@ export class EmbeddingService {
 
   /**
    * Tạo Vector Embedding cho một đoạn văn bản
-   * Gọi Gemini Embedding Model text-embedding-004
+   * Hỗ trợ gemini-embedding-001 / text-embedding-004 và chuẩn hóa 768D
    */
   static async embedText(text: string, userId?: number): Promise<number[]> {
     const apiKey = await this.getApiKey(userId);
 
     if (apiKey && !apiKey.startsWith('AIzaSyDemoKeyMock')) {
-      try {
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: 'text-embedding-004' });
-        const result = await model.embedContent(text);
-        if (result.embedding?.values && result.embedding.values.length > 0) {
-          return result.embedding.values;
+      const embeddingModels = ['gemini-embedding-001', 'text-embedding-004'];
+      const genAI = new GoogleGenerativeAI(apiKey);
+
+      for (const mName of embeddingModels) {
+        try {
+          const model = genAI.getGenerativeModel({ model: mName });
+          const result = await model.embedContent(text);
+          const raw = result.embedding?.values;
+          if (raw && raw.length > 0) {
+            if (raw.length === this.EMBEDDING_DIMENSION) {
+              return raw;
+            }
+            // Nếu vector có số chiều lớn hơn (vd: 3072 của gemini-embedding-001), pooling về đúng 768D
+            if (raw.length > this.EMBEDDING_DIMENSION) {
+              const step = Math.floor(raw.length / this.EMBEDDING_DIMENSION);
+              const pooled = new Array<number>(this.EMBEDDING_DIMENSION);
+              for (let i = 0; i < this.EMBEDDING_DIMENSION; i++) {
+                let sum = 0;
+                for (let j = 0; j < step; j++) {
+                  sum += raw[i * step + j] || 0;
+                }
+                pooled[i] = sum / step;
+              }
+              return pooled;
+            }
+          }
+        } catch (error: any) {
+          console.warn(`⚠️ Lỗi khi gọi model embedding ${mName}: ${error?.message || error}`);
         }
-      } catch (error: any) {
-        console.warn(`⚠️ Lỗi khi gọi Gemini text-embedding-004 API: ${error?.message || error}`);
-        console.log('🔄 Đang sử dụng cơ chế Fallback Deterministic Semantic Vector (768D)...');
       }
     }
 

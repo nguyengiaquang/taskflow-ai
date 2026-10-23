@@ -99,3 +99,19 @@ export interface AiPersona {
   description: string;
   instructionTemplate: string;
 }
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  relevantChunks?: Array<{
+    id: number;
+    task_id: number;
+    task_title: string;
+    content_chunk: string;
+    similarity_score: number;
+  }>;
+  usedGemini?: boolean;
+  model?: string;
+}

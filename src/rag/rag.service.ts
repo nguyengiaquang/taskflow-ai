@@ -187,51 +187,117 @@ export class RagService {
   }
 
   /**
-   * Trợ lý AI Hỏi - Đáp (RAG Chat with Persona & System Instruction)
+   * Trợ lý AI Hỏi - Đáp (RAG Chat with Multi-turn History, Persona & Task Awareness)
    */
   static async chatWithAi(
     query: string,
     scopeFilter: ScopeFilter = { scope: 'all' },
+    history: Array<{ role: string; content: string }> = [],
     userId?: number
   ) {
     if (!query || !query.trim()) {
       throw ApiError.badRequest('Câu hỏi không được để trống');
     }
 
-    // 1. Trích xuất ngữ cảnh liên quan từ cơ sở dữ liệu
+    // 1. Trích xuất ngữ cảnh ghi chú liên quan qua Vector Search
     const searchResult = await this.searchRelevantChunks(query, scopeFilter, 4, userId);
     const relevantChunks = searchResult.results;
 
-    // 2. Lấy cấu hình AI và System Instruction của người dùng
+    // 2. Lấy bối cảnh danh sách công việc Workspace hiện tại của người dùng (Task Awareness)
+    let activeTasksSummary = '';
+    try {
+      if (userId !== undefined) {
+        const userTasks = await prisma.task.findMany({
+          where: { user_id: userId },
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            tag: { select: { name: true, group: { select: { name: true } } } },
+          },
+          orderBy: { updated_at: 'desc' },
+          take: 15,
+        });
+
+        if (userTasks.length > 0) {
+          activeTasksSummary =
+            '\n\n[DANH SÁCH CÔNG VIỆC TRONG WORKSPACE HIỆN TẠI CỦA BẠN]:\n' +
+            userTasks
+              .map(
+                (t, idx) =>
+                  `${idx + 1}. [Trạng thái: ${t.status.toUpperCase()}] ${t.title}${
+                    t.tag ? ` (Nhãn: ${t.tag.name}${t.tag.group ? ` / Nhóm: ${t.tag.group.name}` : ''})` : ''
+                  }`
+              )
+              .join('\n');
+        }
+      }
+    } catch (e) {
+      console.warn('⚠️ Không thể tải danh sách tasks tóm tắt cho AI:', e);
+    }
+
+    // 3. Lấy cấu hình AI và System Instruction của người dùng
     const userSettings = await UserSettingsService.getSettings(userId);
     const geminiKey = userSettings.gemini_api_key?.trim();
     const systemInstruction =
       userSettings.system_instruction?.trim() ||
       'Bạn là trợ lý AI thông minh quản lý công việc và dự án TaskFlow AI. Hãy trả lời súc tích, thực tế và hữu ích.';
 
-    // 3. Chuẩn bị ngữ cảnh từ các tài liệu ghi chú
+    // 4. Chuẩn bị ngữ cảnh từ các tài liệu ghi chú
     const contextText =
       relevantChunks.length > 0
         ? relevantChunks
             .map(
               (c, i) =>
-                `--- Ghi chú ${i + 1} (Công việc: ${c.task_title || 'N/A'}, Độ khớp ngữ nghĩa: ${(c.similarity_score * 100).toFixed(0)}%) ---\n${c.content_chunk}`
+                `--- Ghi chú ${i + 1} (Công việc: "${c.task_title || 'N/A'}", Độ khớp: ${((c.similarity_score ?? 0) * 100).toFixed(0)}%) ---\n${c.content_chunk}`
             )
             .join('\n\n')
-        : 'Không tìm thấy ghi chú công việc nào có liên quan trong cơ sở dữ liệu.';
+        : 'Không tìm thấy ghi chú công việc nào có liên quan trực tiếp.';
 
-    // 4. Nếu có API key hợp lệ -> Gọi mô hình Gemini khả dụng
+    // 5. Chuẩn bị lịch sử hội thoại nhiều lượt (Multi-turn History)
+    // Quy tắc Gemini: Bắt đầu bằng 'user', luân phiên 'user' -> 'model', không có 2 lượt cùng role liên tiếp, và kết thúc bằng 'model' trước khi gọi chatSession.sendMessage(query)
+    const rawHistory = (history || [])
+      .filter((h) => h.content && h.content.trim())
+      .slice(-8);
+
+    const cleanHistory: Array<{ role: 'user' | 'model'; parts: [{ text: string }] }> = [];
+    for (const h of rawHistory) {
+      const role = h.role === 'user' ? 'user' : 'model';
+      const text = h.content.trim();
+      if (!text) continue;
+
+      if (cleanHistory.length === 0) {
+        // Lịch sử chat của Gemini bắt buộc phải bắt đầu bằng 'user'
+        if (role === 'user') {
+          cleanHistory.push({ role: 'user', parts: [{ text }] });
+        }
+      } else {
+        const last = cleanHistory[cleanHistory.length - 1];
+        if (last.role === role) {
+          last.parts[0].text += `\n\n${text}`;
+        } else {
+          cleanHistory.push({ role, parts: [{ text }] });
+        }
+      }
+    }
+
+    // Đảm bảo lượt cuối cùng trong cleanHistory là 'model' để chatSession.sendMessage(query) là lượt 'user' tiếp theo
+    if (cleanHistory.length > 0 && cleanHistory[cleanHistory.length - 1].role === 'user') {
+      cleanHistory.pop();
+    }
+
+    // 6. Nếu có API key hợp lệ -> Gọi mô hình Gemini khả dụng
     if (geminiKey && geminiKey.length > 10 && !geminiKey.startsWith('AIzaSyDemoKeyMock')) {
       const activeModelName = await UserSettingsService.getAvailableGenerativeModel(geminiKey);
       const candidates = Array.from(
         new Set([
           activeModelName,
-          'gemini-2.5-flash',
-          'gemini-2.0-flash',
-          'gemini-flash-latest',
-          'gemini-1.5-flash-latest',
-          'gemini-1.5-flash',
-          'gemini-pro',
+          'gemini-flash-lite-latest',
+          'gemini-3.6-flash',
+          'gemini-3.5-flash-lite',
+          'gemini-3.1-flash-lite',
+          'gemini-3-flash-preview',
+          'gemma-4-26b-a4b-it',
         ].filter(Boolean))
       );
 
@@ -240,12 +306,26 @@ export class RagService {
         try {
           const model = genAI.getGenerativeModel({
             model: mName,
-            systemInstruction: `${systemInstruction}\n\nHƯỚNG DẪN BẮT BUỘC:\n- Hãy ưu tiên sử dụng thông tin từ 'Ngữ cảnh ghi chú công việc' được cung cấp bên dưới.\n- Nếu thông tin trong ghi chú đủ để giải đáp, hãy tóm tắt và dẫn chứng rõ ràng.\n- Định dạng câu trả lời bằng Markdown đẹp mắt, có bullet points nếu thích hợp.`,
+            systemInstruction: `${systemInstruction}
+
+QUY TẮC PHẢN HỒI:
+1. Bạn là trợ lý TaskFlow AI thông minh, linh hoạt, thân thiện và hữu ích.
+2. Bạn có quyền truy cập vào 'Ngữ cảnh ghi chú công việc' và 'Danh sách công việc trong Workspace' được cung cấp bên dưới. Hãy ưu tiên trích dẫn dẫn chứng khi người dùng hỏi về công việc, tiến độ hoặc ghi chú.
+3. Nếu người dùng hỏi câu hỏi chung, chào hỏi, tư vấn kỹ thuật hoặc câu hỏi mở ngoài tài liệu, bạn HÃY TRẢ LỜI ĐẦY ĐỦ, sáng tạo, nhiệt tình và tự nhiên theo kiến thức của bạn (tuyệt đối không từ chối trả lời chỉ vì câu hỏi không có trong ghi chú).
+4. Định dạng câu trả lời bằng Markdown rõ ràng, dễ đọc (tiêu đề, in đậm, danh sách gạch đầu dòng, code block với tên ngôn ngữ nếu có mã nguồn).`,
           });
 
-          const prompt = `Ngữ cảnh ghi chú công việc của tôi:\n${contextText}\n\nCâu hỏi của tôi:\n${query}`;
-          const response = await model.generateContent(prompt);
-          const answer = response.response.text();
+          const currentPromptWithContext = `[NGỮ CẢNH TÀI LIỆU VÀ CÔNG VIỆC]:\n${contextText}${activeTasksSummary}\n\n[CÂU HỎI CỦA NGƯỜI DÙNG]:\n${query}`;
+
+          let answer = '';
+          if (cleanHistory.length > 0) {
+            const chatSession = model.startChat({ history: cleanHistory });
+            const response = await chatSession.sendMessage(currentPromptWithContext);
+            answer = response.response.text();
+          } else {
+            const response = await model.generateContent(currentPromptWithContext);
+            answer = response.response.text();
+          }
 
           return {
             answer,
@@ -259,12 +339,64 @@ export class RagService {
       }
     }
 
-    // 5. Fallback nếu chưa cấu hình Gemini API Key hoặc Key lỗi
+    // 7. Fallback nếu chưa cấu hình Gemini API Key hoặc Key lỗi (Offline Local Engine)
     let fallbackAnswer = '';
+    const queryLower = query.toLowerCase();
+
+    // Nhận diện chào hỏi / câu hỏi giới thiệu
+    const isGreeting =
+      queryLower.includes('chào') ||
+      queryLower.includes('hello') ||
+      queryLower.includes('hi ') ||
+      queryLower === 'hi' ||
+      queryLower.includes('bạn là ai') ||
+      queryLower.includes('giới thiệu') ||
+      queryLower.includes('ai đó');
+
+    // Nhận diện câu hỏi danh sách / công việc
+    const isTaskListingQuery =
+      queryLower.includes('danh sách') ||
+      queryLower.includes('công việc') ||
+      queryLower.includes('task') ||
+      queryLower.includes('làm gì') ||
+      queryLower.includes('hôm nay') ||
+      queryLower.includes('tiến độ') ||
+      queryLower.includes('kế hoạch');
+
+    // Nhận diện câu hỏi trợ giúp / hướng dẫn
+    const isHelpQuery =
+      queryLower.includes('hướng dẫn') ||
+      queryLower.includes('làm sao') ||
+      queryLower.includes('cách') ||
+      queryLower.includes('giúp');
+
     if (relevantChunks.length > 0) {
-      fallbackAnswer = `Dựa trên ghi chú trong công việc **"${relevantChunks[0].task_title}"**, hệ thống tìm thấy nội dung liên quan:\n\n> ${relevantChunks[0].content_chunk.slice(0, 300)}...\n\n*(💡 Bạn hãy thêm Gemini API Token trong phần **Cài đặt** để trợ lý AI phân tích và giải đáp thông minh hơn)*`;
+      const summaries = relevantChunks
+        .map((c, i) => {
+          const matchPercent = (((c.similarity_score ?? 0)) * 100).toFixed(0);
+          return `### 📌 ${i + 1}. Công việc: **${c.task_title || 'Ghi chú'}** *(Độ khớp: ${matchPercent}%)*\n${c.content_chunk.trim()}`;
+        })
+        .join('\n\n---\n\n');
+
+      fallbackAnswer = `🔍 **Kết quả trích xuất ngữ cảnh từ ghi chú công việc của bạn:**\n\n${summaries}${
+        activeTasksSummary ? `\n\n---\n📋 **Tóm tắt công việc Workspace:**\n${activeTasksSummary.trim()}` : ''
+      }\n\n---\n> 💡 **Chế độ Tri thức Cục bộ (Offline RAG Engine):** Hệ thống trích xuất chính xác tài liệu từ cơ sở dữ liệu nội bộ qua vector tương đồng Cosine mà không cần gửi dữ liệu ra bên ngoài. Để kích hoạt năng lực suy luận tự do, diễn giải chi tiết và trò chuyện theo phong cách Persona bạn chọn, hãy thêm **Gemini API Key** trong phần **Cài đặt**.`;
+    } else if (isGreeting) {
+      fallbackAnswer = `Xin chào bạn! Tôi là **Trợ lý AI của TaskFlow AI** 🚀.\n\nTôi có thể hỗ trợ bạn:\n- 📋 **Quản lý & theo dõi tiến độ công việc** trong Workspace.\n- 🔍 **Tìm kiếm & trích xuất tri thức** từ các ghi chú cá nhân của bạn.\n- ⚡ **Lập kế hoạch & phân rã công việc** logic.${
+        activeTasksSummary ? `\n\n---\n📋 **Các công việc hiện tại trong Workspace của bạn:**\n${activeTasksSummary.trim()}` : ''
+      }\n\n> 💡 Bạn có thể hỏi tôi bất kỳ điều gì về danh sách công việc hoặc ghi chú của bạn!`;
+    } else if (isTaskListingQuery && activeTasksSummary) {
+      fallbackAnswer = `📋 **Danh sách các công việc hiện tại trong Workspace của bạn:**\n${activeTasksSummary.trim()}\n\n---\n> 💡 Bạn có thể bấm vào từng công việc để xem chi tiết hoặc hỏi tôi thêm về nội dung ghi chú của task!`;
+    } else if (isHelpQuery) {
+      fallbackAnswer = `💡 **Hướng dẫn tương tác với TaskFlow AI:**\n\n1. **Quản lý công việc**: Bạn có thể hỏi *"Danh sách công việc của tôi"*, *"Hôm nay cần làm gì?"* để xem tiến độ các task.\n2. **Tìm kiếm ghi chú (RAG)**: Nhập câu hỏi liên quan đến nội dung bạn đã lưu trong phần ghi chú của task, hệ thống vector 768D sẽ tự động trích xuất đoạn văn bản tương ứng.\n3. **Kích hoạt Gemini AI**: Để trò chuyện linh hoạt và suy luận tự do theo phong cách riêng, hãy vào mục **Cài đặt** và nhập Gemini API Key của bạn.${
+        activeTasksSummary ? `\n\n---\n📋 **Các công việc hiện tại trong Workspace:**\n${activeTasksSummary.trim()}` : ''
+      }`;
     } else {
-      fallbackAnswer = `Hệ thống chưa tìm thấy ghi chú nào trực tiếp liên quan đến câu hỏi "${query}".\n\n*(💡 Hãy thêm Gemini API Token trong phần **Cài đặt** để AI có thể trò chuyện và phân tích linh hoạt hơn)*`;
+      fallbackAnswer = `Tôi đã nhận được câu hỏi của bạn: *"${query}"*.\n\n${
+        activeTasksSummary
+          ? `Trong cơ sở dữ liệu ghi chú hiện tại chưa có thông tin chi tiết trùng khớp, tuy nhiên đây là các công việc hiện có trong Workspace của bạn:\n${activeTasksSummary.trim()}\n\n`
+          : 'Hệ thống chưa tìm thấy ghi chú hoặc công việc nào liên quan trực tiếp trong phạm vi tìm kiếm hiện tại.\n\n'
+      }*Gợi ý:*\n- Bạn có thể hỏi về danh sách công việc, tiến độ hoặc nội dung các task cụ thể.\n- Nếu bạn đã thêm ghi chú mới, hãy mở task đó và bấm *"Index lại Vector"* để cập nhật tri thức.\n- Thêm **Gemini API Key** trong phần **Cài đặt** để kích hoạt trí tuệ nhân tạo toàn năng giải đáp mọi câu hỏi ngoài phạm vi ghi chú.`;
     }
 
     return {

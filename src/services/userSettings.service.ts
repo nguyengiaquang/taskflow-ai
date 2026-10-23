@@ -45,12 +45,12 @@ export class UserSettingsService {
    */
   static async getAvailableGenerativeModel(apiKey: string): Promise<string> {
     const candidateFallbacks = [
-      'gemini-2.5-flash',
-      'gemini-2.0-flash',
-      'gemini-flash-latest',
-      'gemini-1.5-flash-latest',
-      'gemini-1.5-flash',
-      'gemini-pro',
+      'gemini-flash-lite-latest',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-3-flash-preview',
+      'gemma-4-26b-a4b-it',
     ];
 
     try {
@@ -62,17 +62,38 @@ export class UserSettingsService {
           m.supportedGenerationMethods.includes('generateContent')
         );
 
-        const preferred =
-          genModels.find((m) => m.name.includes('2.5-flash')) ||
-          genModels.find((m) => m.name.includes('2.0-flash')) ||
-          genModels.find((m) => m.name.includes('flash-latest')) ||
-          genModels.find((m) => m.name.includes('1.5-flash')) ||
-          genModels.find((m) => m.name.includes('flash')) ||
-          genModels.find((m) => m.name.includes('gemini-pro')) ||
-          genModels[0];
+        const modelNames: string[] = genModels.map((m: any) => m.name.replace(/^models\//, ''));
+        // Loại bỏ các model đã ngừng hỗ trợ / 404 hoặc model chuyên dụng TTS/Audio/Image/Agent
+        const activeModels = modelNames.filter((name: string) => {
+          const lower = name.toLowerCase();
+          return (
+            !lower.includes('2.5-flash') &&
+            !lower.includes('2.5-pro') &&
+            !lower.includes('1.5-flash') &&
+            !lower.includes('gemini-pro') &&
+            !lower.includes('tts') &&
+            !lower.includes('lyria') &&
+            !lower.includes('image') &&
+            !lower.includes('banana') &&
+            !lower.includes('computer-use') &&
+            !lower.includes('antigravity')
+          );
+        });
 
-        if (preferred?.name) {
-          return preferred.name.replace(/^models\//, '');
+        const preferred =
+          activeModels.find((name) => name === 'gemini-flash-lite-latest') ||
+          activeModels.find((name) => name === 'gemini-3.6-flash') ||
+          activeModels.find((name) => name === 'gemini-3.5-flash-lite') ||
+          activeModels.find((name) => name === 'gemini-3.1-flash-lite') ||
+          activeModels.find((name) => name === 'gemini-3-flash-preview') ||
+          activeModels.find((name) => name === 'gemma-4-26b-a4b-it') ||
+          activeModels.find((name) => name.includes('flash-lite')) ||
+          activeModels.find((name) => name.includes('3.6-flash')) ||
+          activeModels.find((name) => name.includes('3-flash')) ||
+          activeModels[0];
+
+        if (preferred) {
+          return preferred;
         }
       }
     } catch (err) {
@@ -143,19 +164,33 @@ export class UserSettingsService {
       };
     }
 
-    // 2. Lựa chọn mô hình khả dụng theo thứ tự ưu tiên
-    const modelNamesFromGoogle = genModels.map((m: any) => m.name.replace(/^models\//, ''));
-    const preferred =
-      modelNamesFromGoogle.find((name: string) => name.includes('2.5-flash')) ||
-      modelNamesFromGoogle.find((name: string) => name.includes('2.0-flash')) ||
-      modelNamesFromGoogle.find((name: string) => name.includes('flash-latest')) ||
-      modelNamesFromGoogle.find((name: string) => name.includes('1.5-flash')) ||
-      modelNamesFromGoogle.find((name: string) => name.includes('flash')) ||
-      modelNamesFromGoogle[0] ||
-      'gemini-2.0-flash';
+    // 2. Lựa chọn mô hình khả dụng theo thứ tự ưu tiên (tránh model 404 / ngừng hỗ trợ)
+    const modelNamesFromGoogle: string[] = genModels.map((m: any) => m.name.replace(/^models\//, ''));
+    const activeCandidates = modelNamesFromGoogle.filter((name: string) => {
+      const lower = name.toLowerCase();
+      return (
+        !lower.includes('2.5-flash') &&
+        !lower.includes('2.5-pro') &&
+        !lower.includes('1.5-flash') &&
+        !lower.includes('gemini-pro') &&
+        !lower.includes('tts') &&
+        !lower.includes('lyria') &&
+        !lower.includes('image') &&
+        !lower.includes('banana') &&
+        !lower.includes('antigravity')
+      );
+    });
 
     const candidateModels = Array.from(
-      new Set([preferred, ...modelNamesFromGoogle].filter(Boolean))
+      new Set([
+        'gemini-flash-lite-latest',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3-flash-preview',
+        'gemma-4-26b-a4b-it',
+        ...activeCandidates,
+      ])
     );
 
     const genAI = new GoogleGenerativeAI(keyToTest);

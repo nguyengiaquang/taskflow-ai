@@ -161,7 +161,11 @@ export const api = {
       body: JSON.stringify({ query, scope_filter, top_k }),
     }),
 
-  chatWithAi: (query: string, scope_filter?: any) =>
+  chatWithAi: (
+    query: string,
+    scope_filter?: any,
+    history?: Array<{ role: 'user' | 'assistant' | 'model'; content: string }>
+  ) =>
     request<{
       answer: string;
       relevant_chunks: Array<{
@@ -175,7 +179,7 @@ export const api = {
       model?: string;
     }>('/rag/chat', {
       method: 'POST',
-      body: JSON.stringify({ query, scope_filter }),
+      body: JSON.stringify({ query, scope_filter, history }),
     }),
 
   indexTask: (taskId: number) =>
